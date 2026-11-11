@@ -1,0 +1,137 @@
+/****************************************************************************
+ * boards/loongarch/ls2k0300/pai_evb/scripts/ld-protected.script
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.  The
+ * ASF licenses this file to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance with the
+ * License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ *
+ ****************************************************************************/
+
+#include "mem.ld"
+
+OUTPUT_ARCH("loongarch")
+OUTPUT_FORMAT("elf64-loongarch")
+ENTRY(__start)
+
+SECTIONS
+{
+  /* 内核向量表固定在 ksram 起始处 */
+  . = ORIGIN(ksram);
+  .vectors :
+  {
+    _svectors = .;
+    KEEP(*(.vectors.merr))
+    . = ORIGIN(ksram) + 0x1000;
+    KEEP(*(.vectors.tlb))
+    . = ORIGIN(ksram) + 0x2000;
+    KEEP(*(.vectors.eentry))
+    . = ORIGIN(ksram) + 0x40000;
+    . = ALIGN(4096);
+    _evectors = .;
+  } > ksram
+
+  /* 内核 text 起始偏移 0x200000 */
+  . = ORIGIN(ksram) + 0x200000;
+  .text :
+  {
+    _stext = .;
+
+    KEEP(*(.text.start))
+    *(.text .text.*)
+    *(.stub)
+    *(.gnu.linkonce.t.*)
+    *(.gnu.warning)
+
+    . = ALIGN(16);
+    _etext = .;
+  } > ksram
+
+  .init_section :
+  {
+    . = ALIGN(16);
+    _sinit = .;
+    KEEP(*(.init_array .init_array.*))
+    KEEP(*(.ctors))
+    . = ALIGN(16);
+    _einit = .;
+  } > ksram
+
+  .rodata :
+  {
+    . = ALIGN(16);
+    _srodata = .;
+    *(.rodata .rodata.*)
+    *(.gnu.linkonce.r.*)
+    *(.rodata1)
+    . = ALIGN(16);
+    _erodata = .;
+  } > ksram
+
+  _eronly = .;
+
+  /* KASAN 全局影子区 */
+  .kasan.global :
+  {
+    . = ALIGN(16);
+    *(.data..LASANLOC*)
+    KEEP(*(.data..LASAN0))
+    KEEP(*(.data.rel.local..LASAN0))
+    *(.kasan.shadows)
+    . = ALIGN(16);
+  } > ksram
+
+  .data :
+  {
+    . = ALIGN(16);
+    _sdata = .;
+    *(.data .data.*)
+    *(.gnu.linkonce.d.*)
+    *(.data1)
+    *(.data.rel.ro)
+    *(.data.rel.ro.*)
+    *(.got)
+    *(.got.plt)
+    *(.sdata .sdata.*)
+    *(.gnu.linkonce.s.*)
+    *(.sdata2 .sdata2.*)
+    . = ALIGN(16);
+    _edata = .;
+  } > ksram
+
+  .bss :
+  {
+    . = ALIGN(16);
+    _sbss = .;
+    *(.sbss .sbss.*)
+    *(.gnu.linkonce.sb.*)
+    *(.bss .bss.*)
+    *(.gnu.linkonce.b.*)
+    *(COMMON)
+    . = ALIGN(16);
+    _ebss = .;
+  } > ksram
+
+  /* 内核映像末尾，IDLE 栈从此向上生长 */
+  . = ALIGN(4096);
+  _end = .;
+
+  /DISCARD/ :
+  {
+    *(.note.GNU-stack)
+    *(.gnu.attributes)
+    *(.comment)
+  }
+}

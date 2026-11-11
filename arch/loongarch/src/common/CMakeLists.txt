@@ -45,4 +45,22 @@ list(APPEND SRCS la64_stable_timer.c)
 
 list(APPEND SRCS la64_debug.c la64_backtrace.c la64_checkstack.c)
 
+if(NOT CONFIG_BUILD_FLAT)
+  list(APPEND SRCS la64_task_start.c la64_pthread_start.c)
+  if(CONFIG_ENABLE_ALL_SIGNALS)
+    list(APPEND SRCS la64_signal_dispatch.c)
+  endif()
+  if(CONFIG_BUILD_PROTECTED)
+    target_sources(arch_interface PRIVATE la64_signal_handler.S)
+  endif()
+endif()
+
 target_sources(arch PRIVATE ${SRCS})
+
+nuttx_add_aux_library(STARTUP_OBJS crt0.c)
+
+target_compile_options(
+  STARTUP_OBJS
+  PRIVATE
+    $<GENEX_EVAL:$<TARGET_PROPERTY:nuttx_global,NUTTX_ELF_APP_COMPILE_OPTIONS>>)
+

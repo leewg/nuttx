@@ -188,10 +188,15 @@ SYM_FUNC_END(handle_sys)
 SYM_FUNC_START(handle_tlb_refill)
   csrwr t0, LA_CSR_TLBRSAVE
   csrrd t0, LA_CSR_PGD
-  lddir t0, t0, 3
-  ldpte t0, 0
-  ldpte t0, 1
-  tlbfill
+  lddir t0, t0, 3 /* Iterate PGD -> PUD */
+#ifdef CONFIG_PGTABLE_LEVELS > 3
+  lddir t0, t0, 2 /* Iterate PUD -> PME */
+#elif CONFIG_PGTABLE_LEVELS > 2
+  lddir t0, t0, 1 /* Iterate PMD -> PTE */
+#endif
+  ldpte t0, 0     /* load even pte */
+  ldpte t0, 1     /* load odd pte */
+  tlbfill         /* fill tlb */
   csrrd t0, LA_CSR_TLBRSAVE
   ertn
 SYM_FUNC_END(handle_tlb_refill)
@@ -238,6 +243,44 @@ SYM_FUNC_END(except_vec_cex)
   BUILD_HANDLER ri ri none
   BUILD_HANDLER watch watch none
   BUILD_HANDLER reserved reserved none
+
+/****************************************************************************
+ * Function: la64_jump_to_user
+ *
+ * Description:
+ *  Routine to jump to user space, called when a user process is started and
+ *  the kernel is ready to give control to the user task in user space.
+ *
+ * la64_jump_to_user(entry, a0, a1, a2, sp, regs)
+ *     entry:  process entry point
+ *     a0:     parameter 0 for process
+ *     a1:     parameter 1 for process
+ *     a2:     parameter 2 for process
+ *     sp:     user stack pointer
+ *     regs:   integer register save area to use
+ *
+ ****************************************************************************/
+
+SYM_FUNC_START(la64_jump_to_user)
+  /* a0 = entry, a1 = taskentry, a2 = argc, a3 = argv, a4 = sp, a5 = regs */
+  move  t0, a5    /* t0 = task ctx save space */
+
+  st.d  a0, t0, TP_ERA
+  st.d  a1, t0, TP_A0 /* taskentry */
+  st.d  a2, t0, TP_A1 /* argc */
+  st.d  a3, t0, TP_A2 /* argv */
+  st.d  a4, t0, TP_SP /* user sp */
+
+  li.d  t1, (CSR_PRMD_PPLV_USER | CSR_PRMD_PIE)
+  csrwr t1, LA_CSR_PRMD
+
+  li.d  t1, (CSR_CRMD_PLV_USER | CSR_CRMD_IE)
+  csrwr t1, LA_CSR_CRMD
+
+  /* sp point to ready regs */
+  move  sp, t0
+  RESTORE_ALL_AND_RET
+SYM_FUNC_END(la64_jump_to_user)
 
 /****************************************************************************
  * Data Section (Interrupt Stack Space)

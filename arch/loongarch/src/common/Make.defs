@@ -23,7 +23,6 @@
 STARTUP_OBJS = crt0$(OBJEXT)
 
 # Specify our general Assembly files
-#CMN_ASRCS += la64_exception.S
 CMN_ASRCS += la64_saveusercontext.S
 CMN_ASRCS += la64_vectors.S la64_tlb_refill.S la64_fatal.S
 
@@ -40,4 +39,15 @@ CMN_CSRCS += la64_percpu.c
 
 CMN_CSRCS += la64_debug.c la64_backtrace.c la64_checkstack.c
 
+ifneq ($(CONFIG_BUILD_FLAT),y)
+CMN_CSRCS += la64_task_start.c
+CMN_CSRCS += la64_pthread_start.c
+ifeq ($(CONFIG_ENABLE_ALL_SIGNALS),y)
+  CMN_CSRCS += la64_signal_dispatch.c
+endif
+CMN_UASRCS += la64_signal_handler.S
+endif
+
+ifeq ($(CONFIG_ENABLE_ALL_SIGNALS),y)
 CMN_CSRCS += la64_sigdeliver.c la64_schedulesigaction.c
+endif

@@ -23,3 +23,13 @@
 set(SRCS board.c)
 
 target_sources(board PRIVATE ${SRCS})
+
+if(CONFIG_BUILD_KERNEL)
+  set(LDFILE ld-kernel.script)
+elseif(CONFIG_BUILD_PROTECTED)
+  set(LDFILE ld-protected.script)
+else()
+  set(LDFILE ld.script)
+endif()
+
+set_property(GLOBAL PROPERTY LD_SCRIPT "${NUTTX_BOARD_DIR}/scripts/${LDFILE}")

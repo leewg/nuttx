@@ -139,22 +139,23 @@ void up_initial_state(struct tcb_s *tcb)
   xcp->regs[REG_TP] = (uintptr_t)tcb->stack_alloc_ptr + sizeof(struct tls_info_s);
 #endif
 
-#ifdef CONFIG_BUILD_KERNEL
-  if ((tcb->flags & TCB_FLAG_TTYPE_MASK) == TCB_FLAG_TTYPE_USER)
+#if defined(CONFIG_BUILD_KERNEL) || defined(CONFIG_BUILD_PROTECTED)
+  if ((tcb->flags & TCB_FLAG_TTYPE_MASK) == TCB_FLAG_TTYPE_TASK)
   {
     /* user task: after ertn, enter PLV3 */
     xcp->regs[REG_CRMD] = CSR_CRMD_IE | CSR_CRMD_PLV_USER;
+    xcp->regs[REG_PRMD] = CSR_PRMD_PIE | CSR_PRMD_PPLV_USER;
   }
   else
   {
     /* user task: after ertn, enter PLV0 */
     xcp->regs[REG_CRMD] = CSR_CRMD_IE | CSR_CRMD_PLV_KERNEL;
+    xcp->regs[REG_PRMD] = CSR_PRMD_PIE | CSR_PRMD_PPLV_KERNEL;
   }
 #else
-  /* Flat/Protected mode, enter PLV0 */
   xcp->regs[REG_CRMD] = CSR_CRMD_IE | CSR_CRMD_PLV_KERNEL;
+  xcp->regs[REG_PRMD] = CSR_PRMD_PIE | CSR_PRMD_PPLV_KERNEL;
 #endif
-  xcp->regs[REG_PRMD] = CSR_PRMD_PIE;
 
 #ifndef CONFIG_BUILD_FLAT
   tcb->xcp.initregs = tcb->xcp.regs;

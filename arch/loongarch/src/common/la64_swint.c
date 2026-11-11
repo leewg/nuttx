@@ -184,6 +184,91 @@ uint64_t *la64_syscall(uint64_t *regs)
         restore_critical_section(tcb, cpu);
         break;
 
+#if !defined(CONFIG_BUILD_FLAT) && defined(CONFIG_ENABLE_ALL_SIGNALS)
+      case SYS_signal_handler:
+        {
+          struct tcb_s *rtcb = this_task();
+
+          /* Remember the caller's return address */
+          DEBUGASSERT(rtcb->xcp.sigreturn == 0);
+          rtcb->xcp.sigreturn = regs[REG_ERA];
+
+          /* Set up to return to the user-space trampoline function in unprivileged mode. */
+#if defined(CONFIG_BUILD_PROTECTED)
+          regs[REG_ERA] = (uint64_t)USERSPACE->signal_handler;
+#else
+          regs[REG_ERA] = (uint64_t)ARCH_DATA_RESERVE->signal_handler;
+#endif
+          regs[REG_PRMD] |= (CSR_PRMD_PPLV_USER | CSR_PRMD_PIE); /* User mode */
+
+          /* Change the parameter ordering to match the expectation of struct
+           * userspace_s signal_handler.
+           */
+          regs[REG_A0] = regs[REG_A1];  /* sighand */
+          regs[REG_A1] = regs[REG_A2];  /* signal */
+          regs[REG_A2] = regs[REG_A3];  /* info */
+          regs[REG_A3] = regs[REG_A4];  /* ucontext */
+
+#ifdef CONFIG_ARCH_KERNEL_STACK
+          /* If we are signalling a user process, then we must be operating
+           * on the kernel stack now. We need to switch back to the user stack
+           * before dispatching the signal handler to the user code.
+           * The existence of an allocated kernel stack is sufficient information
+           * to make this decision.
+           */
+          if (rtcb->xcp.kstack != NULL)
+          {
+            uintptr_t usp;
+            uintptr_t *usr_regs;
+
+            /* Store the current kernel stack pointer so it is not lost */
+            rtcb->xcp.kstkptr = (uintptr_t *)regs[REG_SP];
+
+            /* Copy 'info' into user stack */
+            usr_regs = (uintptr_t *)((uintptr_t)rtcb->xcp.ktopstk - XCPTCONTEXT_SIZE);
+            usp = usr_regs[REG_SP];
+
+            /* Create a fram for info and copy the kernel info */
+            usp = usp - sizeof(siginfo_t);
+            memcpy((void *)usp, (void *)regs[REG_A2], sizeof(siginfo_t));
+
+            /* Now set the updated SP and user copy of 'info' to A2 */
+            regs[REG_SP] = usp;
+            regs[REG_A2] = usp;
+          }
+#endif
+        }
+        break;
+#endif
+
+#if !defined(CONFIG_BUILD_FLAT) && defined(CONFIG_ENABLE_ALL_SIGNALS)
+      case SYS_signal_handler_return:
+        {
+          struct tcb_s *rtcb = this_task();
+
+          /* Set up to return to the kernel mode signal dispatching logic */
+
+          DEBUGASSERT(rtcb->xcp.sigreturn != 0);
+          regs[REG_ERA] = rtcb->xcp.sigreturn;
+          regs[REG_PRMD] |= (CSR_PRMD_PPLV_KERNEL | CSR_PRMD_PIE); /* Privileged mode */
+
+          rtcb->xcp.sigreturn = 0;
+#ifdef CONFIG_ARCH_KERNEL_STACK
+          /* We must retore the original kernel stack pointer before
+           * returning to the kernel mode signal trampoline.
+           */
+          if (rtcb->xcp.kstack != NULL)
+          {
+            DEBUGASSERT(rtcb->xcp.kstkptr != NULL);
+
+            regs[REG_SP] = (uintptr_t)rtcb->xcp.kstkptr;
+            rtcb->xcp.kstkptr = rtcb->xcp.ktopstk;
+          }
+#endif
+        }
+        break;
+#endif
+
       default:
         DEBUGPANIC();
         break;
@@ -198,10 +283,8 @@ uint64_t *la64_syscall(uint64_t *regs)
   (*running_task)->xcp.regs = NULL;
 
   //syslog(LOG_EMERG, "Restoring task entry ERA = 0x%" PRIx64 ", SP = 0x%" PRIx64 "\n", regs[REG_ERA], regs[REG_R3]);
-  /* Report what happened.  That might difficult in the case of a context
-   * switch
-   */
 
+  /* Report what happened.  That might difficult in the case of a context switch */
 #ifdef CONFIG_DEBUG_SYSCALL_INFO
   if (regs[REG_A7] <= SYS_switch_context)
     {
@@ -221,6 +304,23 @@ uint64_t *do_syscall(uint64_t *regs)
 {
   uint64_t ret;
   uint32_t nbr = (uint32_t)regs[REG_A7];
+  uint64_t prmd = regs[REG_PRMD];
+
+  if (nbr >= CONFIG_SYS_RESERVED)
+  {
+    if ((prmd & CSR_PRMD_PPLV) != CSR_PRMD_PPLV_USER)
+    {
+      _err("Security Alert: Kernel mode task issued standard syscall %d!\n", nbr);
+      PANIC();
+    }
+  }
+
+  if (nbr > SYS_maxsyscall)
+  {
+    regs[REG_A0] = -ENOSYS;
+    regs[REG_ERA] += 4;
+    return regs;
+  }
 
   if (nbr < CONFIG_SYS_RESERVED)
   {
@@ -228,11 +328,10 @@ uint64_t *do_syscall(uint64_t *regs)
   }
 
   regs[REG_ERA] += 4;
-  ret = dispatch_syscall(
-      regs[REG_A0], regs[REG_A1], regs[REG_A2],
-      regs[REG_A3], regs[REG_A4], regs[REG_A5],
-      nbr, regs);
-  regs[REG_A0] = ret;
+  regs[REG_A0] = dispatch_syscall( regs[REG_A0], regs[REG_A1],
+                                   regs[REG_A2], regs[REG_A3],
+                                   regs[REG_A4], regs[REG_A5],
+                                   nbr, regs);
 
   return regs;
 }

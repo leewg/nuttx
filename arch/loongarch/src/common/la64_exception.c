@@ -158,6 +158,13 @@ void trap_init(void)
 {
   uint32_t ecfg, i;
 
+#ifdef CONFIG_BUILD_PROTECTED
+  /* 0x0_00000000 ~ 0x0_08000000 128MB for kernel space
+   * 0x0_08000000 ~ 0x0_10000000 128MB for user space
+   */
+  la64_setup_protected_mapping(0x08000000);
+#endif
+
   ecfg = csr_read32(LA_CSR_ECFG);
   ecfg &= ~CSR_ECFG_VS;
   ecfg |= ECFG_VS_128B;
@@ -184,13 +191,13 @@ void trap_init(void)
 }
 
 /****************************************************************************
- * Name: la64_regs_dump
+ * Name: la64_dump_ctx
  *
  * Description:
  *
  ****************************************************************************/
 
-static void la64_regs_dump(uint64_t *regs)
+static void la64_dump_ctx(uint64_t *regs)
 {
   int i;
 
@@ -208,17 +215,27 @@ static void la64_regs_dump(uint64_t *regs)
 
 void do_ade(uint64_t *regs, bool user)
 {
-  _err("ADE\n");
+  la64_dump_ctx(regs);
 
-  la64_regs_dump(regs);
+  if ((regs[REG_PRMD] & CSR_PRMD_PPLV) == CSR_PRMD_PPLV_USER)
+  {
+    /* TODO termination user task */
+    return;
+  }
 
   PANIC();
 }
 
 void do_ale(uint64_t *regs, bool user)
 {
-  _err("ALE\n");
-  la64_regs_dump(regs);
+  la64_dump_ctx(regs);
+
+  if ((regs[REG_PRMD] & CSR_PRMD_PPLV) == CSR_PRMD_PPLV_USER)
+  {
+    /* TODO termination user task */
+    return;
+  }
+
   PANIC();
 }
 
@@ -238,7 +255,7 @@ void do_ri(uint64_t *regs, bool user)
     }
   else
     {
-      //nxsched_abort_task(this_task());
+    /* TODO termination user task */
     PANIC();
     }
 }
@@ -246,7 +263,7 @@ void do_ri(uint64_t *regs, bool user)
 void do_reserved(uint64_t *regs)
 {
   _err("Reserved exception: ERA=0x%016lx\n", regs[REG_ERA]);
-  la64_regs_dump(regs);
+  la64_dump_ctx(regs);
 
   /* Print a small backtrace to help find the kernel call chain that led here */
   {
@@ -275,38 +292,38 @@ void cache_parity_error(void)
 void do_fpe(uint64_t *regs)
 {
   _err("FPE exception: ERA=0x%016lx\n", regs[REG_ERA]);
-  la64_regs_dump(regs);
+  la64_dump_ctx(regs);
   PANIC();
 }
 
 void do_fpu(uint64_t *regs)
 {
   _err("FPU exception: ERA=0x%016lx\n", regs[REG_ERA]);
-  la64_regs_dump(regs);
+  la64_dump_ctx(regs);
   PANIC();
 }
 void do_lsx(uint64_t *regs)
 {
   _err("LSX exception: ERA=0x%016lx\n", regs[REG_ERA]);
-  la64_regs_dump(regs);
+  la64_dump_ctx(regs);
   PANIC();
 }
 void do_lasx(uint64_t *regs)
 {
   _err("LASX exception: ERA=0x%016lx\n", regs[REG_ERA]);
-  la64_regs_dump(regs);
+  la64_dump_ctx(regs);
   PANIC();
 }
 void do_lbt(uint64_t *regs)
 {
   _err("LBT exception: ERA=0x%016lx\n", regs[REG_ERA]);
-  la64_regs_dump(regs);
+  la64_dump_ctx(regs);
   PANIC();
 }
 void do_watch(uint64_t *regs)
 {
   _err("WATCH exception: ERA=0x%016lx\n", regs[REG_ERA]);
-  la64_regs_dump(regs);
+  la64_dump_ctx(regs);
   PANIC();
 }
 
@@ -497,5 +514,47 @@ void la64_fatal_handler(uint64_t *regs)
   PANIC_WITH_REGS("Fatal Machine Check / Bus Error!", regs);
 
   for (;;);
+}
+#endif
+
+#ifdef CONFIG_BUILD_PROTECTED
+void la64_setup_protected_mapping(uintptr_t phys_base)
+{
+  uint64_t tlbidx, tlbhi, tlblo0, tlblo1;
+
+  /* set idx and page size (PS, 2^26=64MB) */
+  tlbidx = (26 << CSR_TLBIDX_PS_SHIFT) & CSR_TLBIDX_SIZEM;
+  tlbidx |= 0;
+  csr_write32(tlbidx, LA_CSR_TLBIDX);
+
+  /* user vaddr start 0x0_00000000 */
+  tlbhi = (0 & 0xffffffffff000000ULL);;
+  csr_write64(tlbhi, LA_CSR_TLBEHI);
+
+  /* even page, low 64MB phy space
+   * G=0, MAT=1 (Cached), PLV=3, D=1, V=1
+   */
+  tlblo0 = ((phys_base >> CSR_TLBLO0_PFN_SHIFT) << CSR_TLBLO0_PFN_SHIFT);
+  tlblo0 |= (1 << CSR_TLBLO0_CCA_SHIFT);
+  tlblo0 |= CSR_TLBLO0_PLV;
+  tlblo0 |= CSR_TLBLO0_WE;
+  tlblo0 |= CSR_TLBLO0_V;
+  csr_write64(tlblo0, LA_CSR_TLBELO0);
+
+  /* odd page, high 64MB phy space
+   * G=0, MAT=1 (Cached), PLV=3, D=1, V=1
+   */
+  tlblo1 = (((phys_base+64*1024*1024) >> CSR_TLBLO1_PFN_SHIFT) << CSR_TLBLO1_PFN_SHIFT);
+  tlblo1 |= (1 << CSR_TLBLO1_CCA_SHIFT);
+  tlblo1 |= CSR_TLBLO0_PLV;
+  tlblo1 |= CSR_TLBLO0_WE;
+  tlblo1 |= CSR_TLBLO0_V;
+  csr_write64(tlblo1, LA_CSR_TLBELO1);
+
+  __asm__ __volatile__(
+      "tlbwr  \n\t"
+      "tlbclr \n\t"
+      : : : "memory"
+  );
 }
 #endif

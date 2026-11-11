@@ -200,9 +200,11 @@
 .macro	SAVE_SOME
   csrrd   t0, LA_CSR_PRMD
   andi    t0, t0, CSR_PRMD_PPLV
-  beqz    t0, .L_from_kernel_\@
+  beqz    t0, .L_from_kernel_\@   /* from kernel, not switch sp */
 
-  /* trap from user (PPLV=3) */
+  /* trap from user (PPLV=3),
+   * switch to the private kernel stack of the current thread by KS2
+   */
 #ifdef CONFIG_ARCH_KERNEL_STACK
   /*
    *  csrwr swap: sp <-- kernel sp top, KS2 <-- user_sp
@@ -212,7 +214,7 @@
   csrwr   sp, LA_CSR_KS2
   addi.d  sp, sp, -XCPTCONTEXT_SIZE
   csrrd   t1, LA_CSR_KS2  /* t1 = user sp */
-  st.d    t1, sp, TP_SP
+  st.d    t1, sp, TP_SP   /* save user sp to kernel stack slot(TP_SP) */
 #else
   /* no kernel stack, alloc on flat mode */
   move	  t1, sp

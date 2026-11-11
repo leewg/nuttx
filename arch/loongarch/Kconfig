@@ -14,6 +14,7 @@ config ARCH_CHIP_LS2K0300
   select ARCH_LA64
 	select ARCH_HAVE_INTERRUPTSTACK
 	select ARCH_HAVE_CUSTOMOPT
+  select ARCH_HAVE_MMU
   select ONESHOT
   select ONESHOT_COUNT
 	---help---

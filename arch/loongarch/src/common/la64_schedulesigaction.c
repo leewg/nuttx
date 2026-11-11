@@ -111,11 +111,9 @@ void up_schedule_sigaction(struct tcb_s *tcb)
 
   tcb->xcp.regs[REG_ERA] = (uintptr_t)la64_sigdeliver;
 
-  int_ctx = tcb->xcp.regs[REG_ESTAT];
-  //int_ctx &= ~STATUS_PIE;
-#ifndef CONFIG_BUILD_FLAT
-  //int_ctx |= STATUS_PPP;
-#endif
+  int_ctx = tcb->xcp.regs[REG_PRMD];
+  int_ctx &= ~(CSR_PRMD_PPLV | CSR_PRMD_PIE);
+  int_ctx |= (CSR_PRMD_PPLV_USER | CSR_PRMD_PIE);
 
-  tcb->xcp.regs[REG_ESTAT] = int_ctx;
+  tcb->xcp.regs[REG_PRMD] = int_ctx;
 }

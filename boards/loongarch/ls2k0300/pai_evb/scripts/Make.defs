@@ -24,7 +24,12 @@ include $(TOPDIR)/.config
 include $(TOPDIR)/tools/Config.mk
 include $(TOPDIR)/arch/loongarch/src/common/Toolchain.defs
 
-LDSCRIPT = ld.script
+ifeq ($(CONFIG_BUILD_PROTECTED),y)
+  LDSCRIPT = ld-protected.script
+else
+  LDSCRIPT = ld.script
+endif
+
 ARCHSCRIPT += $(BOARD_DIR)$(DELIM)scripts$(DELIM)$(LDSCRIPT)
 ARCHPICFLAGS = -fpic -msingle-pic-base
 
@@ -34,3 +39,10 @@ CXXFLAGS := $(ARCHCXXFLAGS) $(ARCHOPTIMIZATION) $(ARCHCPUFLAGS) $(ARCHXXINCLUDES
 CXXPICFLAGS = $(ARCHPICFLAGS) $(CXXFLAGS)
 CPPFLAGS := $(ARCHINCLUDES) $(ARCHDEFINES) $(EXTRAFLAGS)
 AFLAGS += $(CFLAGS) -D__ASSEMBLY__
+
+# PROTECTED build needs pad-combine operations
+ifeq ($(CONFIG_BUILD_PROTECTED),y)
+define POSTBUILD
+  $(Q) echo "pad-combine nuttx.bin and nuttx_user.bin to try on target."
+endef
+endif

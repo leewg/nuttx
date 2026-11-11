@@ -52,7 +52,7 @@
  */
 
 #ifndef CONFIG_BUILD_FLAT
-#  define CONFIG_SYS_RESERVED 8
+#  define CONFIG_SYS_RESERVED 6
 #else
 #  define CONFIG_SYS_RESERVED 4
 #endif
@@ -119,6 +119,10 @@ extern "C"
 #define EXTERN extern
 #endif
 
+#define SYSCALL_CLOBBERLIST \
+  "$t0", "$t1", "$t2", "$t3", \
+  "$t4", "$t5", "$t6", "$t7", "$t8", "memory"
+
 /****************************************************************************
  * Name: sys_call0
  *
@@ -129,9 +133,6 @@ extern "C"
  *   - $a7: syscall number
  *   - Return value in $a0
  ****************************************************************************/
-#define SYSCALL_CLOBBERLIST \
-  "$t0", "$t1", "$t2", "$t3", \
-  "$t4", "$t5", "$t6", "$t7", "$t8", "memory"
 
 static inline uintptr_t sys_call0(unsigned int nbr)
 {
@@ -161,18 +162,16 @@ static inline uintptr_t sys_call0(unsigned int nbr)
 
 static inline uintptr_t sys_call1(unsigned int nbr, uintptr_t parm1)
 {
-  register long sys_nr __asm__("a7") = nbr;
-  register long arg1   __asm__("a0")  = (long)parm1;
-  register long ret    __asm__("a0");
+  register long a7 __asm__("a7") = nbr;
+  register long a0 __asm__("a0") = (long)parm1;
 
   __asm__ __volatile__(
       "syscall 0\n"
-      : "=r"(ret)
-      : "r"(sys_nr), "0"(arg1)
-      : "memory"
-    );
+      : "+r"(a0)
+      : "r"(a7)
+      : SYSCALL_CLOBBERLIST);
 
-  return (uintptr_t)ret;
+  return (uintptr_t)a0;
 }
 
 /****************************************************************************
@@ -190,19 +189,17 @@ static inline uintptr_t sys_call1(unsigned int nbr, uintptr_t parm1)
 static inline uintptr_t sys_call2(unsigned int nbr, uintptr_t parm1,
                                   uintptr_t parm2)
 {
-  register long sys_nr __asm__("a7") = nbr;
-  register long arg1   __asm__("a0")  = (long)parm1;
-  register long arg2   __asm__("a1")  = (long)parm2;
-  register long ret    __asm__("a0");
+  register long a7 __asm__("a7") = nbr;
+  register long a0 __asm__("a0") = (long)parm1;
+  register long a1 __asm__("a1") = (long)parm2;
 
   __asm__ __volatile__(
       "syscall 0\n"
-      : "=r"(ret)
-      : "r"(sys_nr), "0"(arg1), "r"(arg2)
-      : "memory"
-    );
+      : "+r"(a0)
+      : "r"(a7), "r"(a1)
+      : SYSCALL_CLOBBERLIST);
 
-  return (uintptr_t)ret;
+  return (uintptr_t)a0;
 }
 
 /****************************************************************************
@@ -220,20 +217,18 @@ static inline uintptr_t sys_call2(unsigned int nbr, uintptr_t parm1,
 static inline uintptr_t sys_call3(unsigned int nbr, uintptr_t parm1,
                                   uintptr_t parm2, uintptr_t parm3)
 {
-  register long sys_nr __asm__("a7") = nbr;
-  register long arg1   __asm__("a0")  = (long)parm1;
-  register long arg2   __asm__("a1")  = (long)parm2;
-  register long arg3   __asm__("a2")  = (long)parm3;
-  register long ret    __asm__("a0");
+  register long a7 __asm__("a7") = nbr;
+  register long a0 __asm__("a0") = (long)parm1;
+  register long a1 __asm__("a1") = (long)parm2;
+  register long a2 __asm__("a2") = (long)parm3;
 
   __asm__ __volatile__(
       "syscall 0\n"
-      : "=r"(ret)
-      : "r"(sys_nr), "0"(arg1), "r"(arg2), "r"(arg3)
-      : "memory"
-    );
+      : "+r"(a0)
+      : "r"(a7), "r"(a1), "r"(a2)
+      : SYSCALL_CLOBBERLIST);
 
-  return (uintptr_t)ret;
+  return (uintptr_t)a0;
 }
 
 /****************************************************************************
@@ -252,21 +247,19 @@ static inline uintptr_t sys_call4(unsigned int nbr, uintptr_t parm1,
                                   uintptr_t parm2, uintptr_t parm3,
                                   uintptr_t parm4)
 {
-  register long sys_nr __asm__("a7") = nbr;
-  register long arg1   __asm__("a0")  = (long)parm1;
-  register long arg2   __asm__("a1")  = (long)parm2;
-  register long arg3   __asm__("a2")  = (long)parm3;
-  register long arg4   __asm__("a3")  = (long)parm4;
-  register long ret    __asm__("a0");
+  register long a7 __asm__("a7") = nbr;
+  register long a0 __asm__("a0") = (long)parm1;
+  register long a1 __asm__("a1") = (long)parm2;
+  register long a2 __asm__("a2") = (long)parm3;
+  register long a3 __asm__("a3") = (long)parm4;
 
   __asm__ __volatile__(
       "syscall 0\n"
-      : "=r"(ret)
-      : "r"(sys_nr), "0"(arg1), "r"(arg2), "r"(arg3), "r"(arg4)
-      : "memory"
-    );
+      : "+r"(a0)
+      : "r"(a7), "r"(a1), "r"(a2), "r"(a3)
+      : SYSCALL_CLOBBERLIST);
 
-  return (uintptr_t)ret;
+  return (uintptr_t)a0;
 }
 
 /****************************************************************************
@@ -285,22 +278,20 @@ static inline uintptr_t sys_call5(unsigned int nbr, uintptr_t parm1,
                                   uintptr_t parm2, uintptr_t parm3,
                                   uintptr_t parm4, uintptr_t parm5)
 {
-  register long sys_nr __asm__("a7") = nbr;
-  register long arg1   __asm__("a0")  = (long)parm1;
-  register long arg2   __asm__("a1")  = (long)parm2;
-  register long arg3   __asm__("a2")  = (long)parm3;
-  register long arg4   __asm__("a3")  = (long)parm4;
-  register long arg5   __asm__("a4")  = (long)parm5;
-  register long ret    __asm__("a0");
+  register long a7 __asm__("a7") = nbr;
+  register long a0 __asm__("a0") = (long)parm1;
+  register long a1 __asm__("a1") = (long)parm2;
+  register long a2 __asm__("a2") = (long)parm3;
+  register long a3 __asm__("a3") = (long)parm4;
+  register long a4 __asm__("a4") = (long)parm5;
 
   __asm__ __volatile__(
       "syscall 0\n"
-      : "=r"(ret)
-      : "r"(sys_nr), "0"(arg1), "r"(arg2), "r"(arg3), "r"(arg4), "r"(arg5)
-      : "memory"
-    );
+      : "+r"(a0)
+      : "r"(a7), "r"(a1), "r"(a2), "r"(a3), "r"(a4)
+      : SYSCALL_CLOBBERLIST);
 
-  return (uintptr_t)ret;
+  return (uintptr_t)a0;
 }
 
 /****************************************************************************
@@ -320,24 +311,21 @@ static inline uintptr_t sys_call6(unsigned int nbr, uintptr_t parm1,
                                   uintptr_t parm4, uintptr_t parm5,
                                   uintptr_t parm6)
 {
-  register long sys_nr __asm__("a7") = nbr;
-  register long arg1   __asm__("a0")  = (long)parm1;
-  register long arg2   __asm__("a1")  = (long)parm2;
-  register long arg3   __asm__("a2")  = (long)parm3;
-  register long arg4   __asm__("a3")  = (long)parm4;
-  register long arg5   __asm__("a4")  = (long)parm5;
-  register long arg6   __asm__("a5")  = (long)parm6;
-  register long ret    __asm__("a0");
+  register long a7 __asm__("a7") = nbr;
+  register long a0 __asm__("a0") = (long)parm1;
+  register long a1 __asm__("a1") = (long)parm2;
+  register long a2 __asm__("a2") = (long)parm3;
+  register long a3 __asm__("a3") = (long)parm4;
+  register long a4 __asm__("a4") = (long)parm5;
+  register long a5 __asm__("a5") = (long)parm6;
 
   __asm__ __volatile__ (
       "syscall 0\n"
-      : "=r"(ret)
-      : "r"(sys_nr), "0"(arg1), "r"(arg2), "r"(arg3), "r"(arg4), "r"(arg5),
-        "r"(arg6)
-      : "memory"
-    );
+      : "+r"(a0)
+      : "r"(a7), "r"(a1), "r"(a2), "r"(a3), "r"(a4), "r"(a5)
+      : SYSCALL_CLOBBERLIST);
 
-  return (uintptr_t)ret;
+  return (uintptr_t)a0;
 }
 
 #undef EXTERN
