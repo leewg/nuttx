@@ -278,7 +278,7 @@ SYM_FUNC_START(la64_jump_to_user)
   li.d  t1, (CSR_CRMD_PLV_USER | CSR_CRMD_IE)
   csrwr t1, LA_CSR_CRMD
 #else
-  li.d  t1, (CSR_PRMD_PPLV_USER | CSR_PRMD_PIE)
+  li.d  t1, (CSR_PRMD_PPLV_USER | CSR_PRMD_PIE | CSR_PRMD_PWE)
   st.d  t1, t0, TP_PRMD          /* 写进 regs，供 RESTORE_SOME 恢复 */
 #endif
 

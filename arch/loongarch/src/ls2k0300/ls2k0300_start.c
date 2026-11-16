@@ -91,7 +91,7 @@ void loongarch_mem_verify(void)
   size_t idle_stack_size = idle_top - ebss_addr;
   size_t heap_size = ram_end - idle_top;
 
-  syslog(LOG_INFO, "================ LoongArch Memory Layout ================\n");
+  syslog(LOG_INFO, "================= LoongArch Memory Layout =================\n");
   syslog(LOG_INFO, "  RAM Start       : 0x%016" PRIxPTR "\n", (uintptr_t)CONFIG_RAM_START);
   syslog(LOG_INFO, "  Text Section    : 0x%016" PRIxPTR " - 0x%016" PRIxPTR "\n",
          stext_addr, (uintptr_t)&_etext);
@@ -100,16 +100,18 @@ void loongarch_mem_verify(void)
   syslog(LOG_INFO, "  BSS Section     : 0x%016" PRIxPTR " - 0x%016" PRIxPTR "\n",
          (uintptr_t)&_sbss, ebss_addr);
   syslog(LOG_INFO, "  Kernel Total    : %zu KB\n", kernel_size / 1024);
-  syslog(LOG_INFO, "  -----------------------------------------------------\n");
+  syslog(LOG_INFO, "  ---------------------------------------------------------\n");
   syslog(LOG_INFO, "  IDLE Stack Base : 0x%016" PRIxPTR "\n", ebss_addr);
-  syslog(LOG_INFO, "  g_idle_topstack : 0x%016" PRIxPTR " (Size: %zu bytes)\n", idle_top, idle_stack_size);
-  syslog(LOG_INFO, "  g_intstackalloc : 0x%016" PRIxPTR " 0x%016" PRIxPTR "\n", g_intstackalloc, g_intstacktop);
-  syslog(LOG_INFO, "  -----------------------------------------------------\n");
+  syslog(LOG_INFO, "  g_idle_topstack : 0x%016" PRIxPTR " (Size: %zu bytes)\n",
+         idle_top, idle_stack_size);
+  syslog(LOG_INFO, "  g_intstackalloc : 0x%016" PRIxPTR " 0x%016" PRIxPTR "\n",
+         g_intstackalloc, g_intstacktop);
+  syslog(LOG_INFO, "  ---------------------------------------------------------\n");
   syslog(LOG_INFO, "  System Heap Base: 0x%016" PRIxPTR "\n", idle_top);
   syslog(LOG_INFO, "  RAM End         : 0x%016" PRIxPTR "\n", ram_end);
   syslog(LOG_INFO, "  Heap Total Size : %zu MB (%zu bytes)\n",
          heap_size / (1024 * 1024), heap_size);
-  syslog(LOG_INFO, "=========================================================\n");
+  syslog(LOG_INFO, "===========================================================\n");
 
   DEBUGASSERT((ebss_addr % 16) == 0);
 
@@ -129,7 +131,7 @@ void fpu_enable(void)
   euen |= (1 << 16);
   euen |= (1 << 17);
   csr_write32(euen, LA_CSR_EUEN);
-  _info("EUEN = 0x%08x\n", csr_read32(LA_CSR_EUEN));
+  syslog(LOG_INFO, "EUEN = 0x%016" PRIx32 "\n", csr_read32(LA_CSR_EUEN));
 }
 
 /****************************************************************************

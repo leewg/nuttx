@@ -15,43 +15,22 @@
  * 硬件底层访问内联函数
  ****************************************************************************/
 
-/* 读取 CSR 寄存器 (64位) */
-static inline uint64_t la64_read_csr(uint32_t csr)
-{
-  uint64_t val;
-  __asm__ __volatile__(
-      "csrrd %0, %1"
-      : "=r"(val)
-      : "i"(csr)
-      );
-  return val;
-}
-
-/* 通过 IOCSR 空间读取 ExtIOI 寄存器 (32位) */
-static inline uint32_t la64_read_iocsr32(uint32_t addr)
-{
-  uint32_t val;
-  __asm__ __volatile__(
-      "iocsrrd.w %0, %1"
-      : "=r"(val)
-      : "r"(addr)
-      );
-  return val;
-}
-
 void dump_la_csr_info(void)
 {
-  syslog(LOG_INFO, "================ LoongArch CSR info ================\n");
+  syslog(LOG_INFO, "==================== LoongArch CSR info ===================\n");
   syslog(LOG_INFO, "  LA_CSR_CRMD     : 0x%016" PRIx32 "\n", csr_read32(LA_CSR_CRMD));
   syslog(LOG_INFO, "  LA_CSR_PRMD     : 0x%016" PRIx32 "\n", csr_read32(LA_CSR_PRMD));
   syslog(LOG_INFO, "  LA_CSR_ECFG     : 0x%016" PRIx32 "\n", csr_read32(LA_CSR_ECFG));
   syslog(LOG_INFO, "  LA_CSR_ESTAT    : 0x%016" PRIx32 "\n", csr_read32(LA_CSR_ESTAT));
+  syslog(LOG_INFO, "  LA_CSR_DMW0     : 0x%016" PRIx64 "\n", csr_read64(LA_CSR_DMWIN0));
+  syslog(LOG_INFO, "  LA_CSR_DMW1     : 0x%016" PRIx64 "\n", csr_read64(LA_CSR_DMWIN1));
+  syslog(LOG_INFO, "  LA_CSR_DMW2     : 0x%016" PRIx64 "\n", csr_read64(LA_CSR_DMWIN2));
+  syslog(LOG_INFO, "  LA_CSR_DMW3     : 0x%016" PRIx64 "\n", csr_read64(LA_CSR_DMWIN3));
+  syslog(LOG_INFO, "  LA_CSR_EENTRY   : 0x%016" PRIx64 "\n", csr_read64(LA_CSR_EENTRY));
+  syslog(LOG_INFO, "  LA_CSR_TLBRENTRY: 0x%016" PRIx64 "\n", csr_read64(LA_CSR_TLBRENTRY));
+  syslog(LOG_INFO, "  LA_CSR_MERRENTRY: 0x%016" PRIx64 "\n", csr_read64(LA_CSR_MERRENTRY));
   syslog(LOG_INFO, "  LA_CSR_TID      : 0x%016" PRIx32 "\n", csr_read32(LA_CSR_TMID));
-
-  syslog(LOG_INFO, "  LA_CSR_EENTRY   : 0x%016" PRIxPTR "\n", csr_read64(LA_CSR_EENTRY));
-  syslog(LOG_INFO, "  LA_CSR_TLBRENTRY: 0x%016" PRIxPTR "\n", csr_read64(LA_CSR_TLBRENTRY));
-  syslog(LOG_INFO, "  LA_CSR_MERRENTRY: 0x%016" PRIxPTR "\n", csr_read64(LA_CSR_MERRENTRY));
-  syslog(LOG_INFO, "====================================================\n");
+  syslog(LOG_INFO, "===========================================================\n");
 }
 
 /****************************************************************************
@@ -74,7 +53,7 @@ void dump_la_int_info(void)
   ecfg_im  = (ecfg & CSR_ECFG_IM) >> CSR_ECFG_IM_SHIFT;
   estat_is = (estat & CSR_ESTAT_IS) >> CSR_ESTAT_IS_SHIFT;
 
-  syslog(LOG_INFO, "\n================ LoongArch Interrupt Status Dump ================\n");
+  syslog(LOG_INFO, "\n============= LoongArch Interrupt Status Dump =============\n");
 
   /* --- 打印 CPU 核心全局使能与掩码 --- */
   syslog(LOG_INFO, "[CPU CORE CSR]\n");
@@ -113,5 +92,5 @@ void dump_la_int_info(void)
   syslog(LOG_INFO, "  ExtIOI_CORE_ISR0  (0 ~ 3)  : 0x%08x, 0x%08x, 0x%08x, 0x%08x\n",
       ext_core_isr0, ext_core_isr1, ext_core_isr2, ext_core_isr3);
 
-  syslog(LOG_INFO, "=================================================================\n\n");
+  syslog(LOG_INFO, "=============================================================\n");
 }

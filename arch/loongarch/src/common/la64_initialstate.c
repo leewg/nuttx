@@ -139,8 +139,8 @@ void up_initial_state(struct tcb_s *tcb)
 #endif
 
   /* user task: after ertn, enter PLV3 */
-  xcp->regs[REG_CRMD] = CSR_CRMD_IE | CSR_CRMD_PLV_KERNEL;
-  xcp->regs[REG_PRMD] = CSR_PRMD_PIE | CSR_PRMD_PPLV_KERNEL;
+  xcp->regs[REG_CRMD] = CSR_CRMD_IE | CSR_CRMD_PLV_KERNEL | CSR_CRMD_DA | CSR_CRMD_PG;
+  xcp->regs[REG_PRMD] = CSR_PRMD_PIE | CSR_PRMD_PPLV_KERNEL | CSR_PRMD_PWE;
 
 #ifndef CONFIG_BUILD_FLAT
   tcb->xcp.initregs = tcb->xcp.regs;
