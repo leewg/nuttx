@@ -32,7 +32,7 @@ SECTIONS
 
   .userspace :
   {
-    *(.userspace)
+    KEEP(*(.userspace))
   } > usram
 
   .text :
@@ -50,7 +50,7 @@ SECTIONS
     _eronly = .;
   } > usram
 
-  .data :
+  .data : AT(_eronly)
   {
     _sdata = .;
     *(.data .data.*)
@@ -70,5 +70,16 @@ SECTIONS
   } > usram
 
   _end = .;
+  __ld_usram_end = ORIGIN(usram) + LENGTH(usram);
+
+  /DISCARD/ :
+  {
+    *(.eh_frame)
+    *(.eh_frame_hdr)
+    *(.eh_frame.*)
+    *(.note.GNU-stack)
+    *(.gnu.attributes)
+    *(.comment)
+  }
 }
 

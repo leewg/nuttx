@@ -68,6 +68,8 @@ extern uint8_t _edata[];           /* End+1 of .data */
 extern uint8_t _sbss[];            /* Start of .bss */
 extern uint8_t _ebss[];            /* End+1 of .bss */
 
+extern uint8_t __ld_usram_end[];   /* End+1 of user ram section */
+
 const struct userspace_s userspace locate_data(".userspace") =
 {
   /* General memory map */
@@ -80,6 +82,8 @@ const struct userspace_s userspace locate_data(".userspace") =
   .us_dataend       = (uintptr_t)_edata,
   .us_bssstart      = (uintptr_t)_sbss,
   .us_bssend        = (uintptr_t)_ebss,
+
+  .us_heapend       = (uintptr_t)__ld_usram_end,
 
   /* User data memory structure */
 

@@ -102,20 +102,21 @@ void weak_function up_allocate_heap(void **heap_start, size_t *heap_size)
    * of CONFIG_MM_KERNEL_HEAPSIZE (subject to alignment).
    */
 
-  uintptr_t ubase = (uintptr_t)USERSPACE->us_bssend + CONFIG_MM_KERNEL_HEAPSIZE;
-  size_t    usize = CONFIG_RAM_END - ubase;
+  uintptr_t ubase = (uintptr_t)USERSPACE->us_bssend  + CONFIG_MM_KERNEL_HEAPSIZE;
+  size_t    usize = (uintptr_t)USERSPACE->us_heapend - ubase;
 
   /* Return the user-space heap settings */
 
   *heap_start = (void *)ubase;
   *heap_size  = usize;
+  syslog(LOG_EMERG, "protected: heap_start=0x%p, heap_size=0x%"PRIx64"\n", *heap_start, *heap_size);
 #else
 
   /* Return the user-space heap settings */
 
   *heap_start = (void *)g_idle_topstack;
   *heap_size = CONFIG_RAM_END - (size_t)g_idle_topstack;
-  sinfo("heap_start=0x%p, heap_size=0x%"PRIx64"\n", *heap_start, *heap_size);
+  syslog(LOG_EMERG, "flat: heap_start=0x%p, heap_size=0x%"PRIx64"\n", *heap_start, *heap_size);
 #endif
 }
 
@@ -147,5 +148,7 @@ void weak_function up_allocate_kheap(void **heap_start, size_t *heap_size)
 
   *heap_start = (void *)USERSPACE->us_bssend;
   *heap_size  = ubase - (uintptr_t)USERSPACE->us_bssend;
+
+  syslog(LOG_EMERG, "kheap: heap_start=0x%p, heap_size=0x%"PRIx64"\n", *heap_start, *heap_size);
 }
 #endif

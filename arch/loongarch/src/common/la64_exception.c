@@ -527,8 +527,8 @@ void la64_setup_protected_mapping(uintptr_t phys_base)
   tlbidx |= 0;
   csr_write32(tlbidx, LA_CSR_TLBIDX);
 
-  /* user vaddr start 0x0_00000000 */
-  tlbhi = (0 & 0xffffffffff000000ULL);;
+  /* user vaddr start 0x0_08000000 */
+  tlbhi = 0x08000000;
   csr_write64(tlbhi, LA_CSR_TLBEHI);
 
   /* even page, low 64MB phy space
@@ -553,8 +553,11 @@ void la64_setup_protected_mapping(uintptr_t phys_base)
 
   __asm__ __volatile__(
       "tlbwr  \n\t"
-      "tlbclr \n\t"
+      //"tlbclr \n\t"
       : : : "memory"
   );
+
+  syslog(LOG_EMERG, "TLBREHI:  0x%016" PRIx64 ", TLBLO0: 0x%016" PRIx64 ", TLBLO0: 0x%016" PRIx64 "\n",
+      csr_read64(LA_CSR_TLBEHI), csr_read64(LA_CSR_TLBELO0), csr_read64(LA_CSR_TLBELO1));
 }
 #endif

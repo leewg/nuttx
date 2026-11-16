@@ -27,6 +27,8 @@
 #include <nuttx/arch.h>
 #include <nuttx/board.h>
 #include <arch/board/board.h>
+#include <nuttx/debug.h>
+#include <fcntl.h>
 
 #include "la64_internal.h"
 

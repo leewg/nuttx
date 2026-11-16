@@ -9,12 +9,12 @@
 /*
  * PROTECTED mode:
  * 1. kernel ram: 128MB, DMW0, 0x9000_0000_0000_0000
- * 2. user   ram: 128MB, MMU , 0x9000_0000_0800_0000
+ * 2. user   ram: 128MB, MMU , 0x0000_0000_0800_0000
  */
 # define KSRAM_START  0x9000000000000000
 # define KSRAM_SIZE   (128 * 1024 * 1024)
 
-# define USRAM_START  0x9000000008000000
+# define USRAM_START  0x0000000008000000
 # define USRAM_SIZE   (128 * 1024 * 1024)
 
 #else

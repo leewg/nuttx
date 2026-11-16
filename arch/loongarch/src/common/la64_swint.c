@@ -31,6 +31,7 @@
 #include <string.h>
 #include <assert.h>
 #include <nuttx/debug.h>
+#include <errno.h>
 
 #include <arch/irq.h>
 #include <nuttx/addrenv.h>
@@ -78,13 +79,6 @@ uint64_t dispatch_syscall(uint64_t arg0, uint64_t arg1, uint64_t arg2, uint64_t 
     uint64_t arg4, uint64_t arg5, uint64_t nbr, uint64_t *context)
 {
     struct tcb_s *rtcb = this_task();
-    register long a7 asm("a7") = (long)(nbr);
-    register long a0 asm("a0") = (long)(arg0);
-    register long a1 asm("a1") = (long)(arg1);
-    register long a2 asm("a2") = (long)(arg2);
-    register long a3 asm("a3") = (long)(arg3);
-    register long a4 asm("a4") = (long)(arg4);
-    register long a5 asm("a5") = (long)(arg5);
     syscall_t syscall_fn;
     uint64_t *regs = (uintptr_t *)context;
     uint64_t ret;
@@ -95,12 +89,13 @@ uint64_t dispatch_syscall(uint64_t arg0, uint64_t arg1, uint64_t arg2, uint64_t 
   syslog(LOG_EMERG, "a0 = 0x%016lx, a1 = 0x%016lx, a2 = 0x%016lx\n", a0, a1, a2);
   syslog(LOG_EMERG, "a3 = 0x%016lx, a4 = 0x%016lx, a5 = 0x%016lx\n", a3, a4, a5);
   syslog(LOG_EMERG, "a6 = 0x%016lx, a7 = 0x%016lx,\n", context, a7);
+
+  syslog(LOG_EMERG, "dispatch_syscall: nbr=%ld, maxsyscall=%ld\n", nbr, SYS_maxsyscall);
 #endif
 
-    syslog(LOG_EMERG, "dispatch_syscall: ESTAT = 0x%08x, nbr = %ld\n", csr_read32(LA_CSR_ESTAT), nbr);
 
     /* Valid system call ? */
-    if (a7 > SYS_maxsyscall)
+    if (nbr > SYS_maxsyscall)
     {
         /* Nope, get out */
         return -ENOSYS;
@@ -111,11 +106,13 @@ uint64_t dispatch_syscall(uint64_t arg0, uint64_t arg1, uint64_t arg2, uint64_t 
     /* Indicate that we are in a syscall handler */
     rtcb->flags |= TCB_FLAG_SYSCALL;
     /* Offset a0 to account for the reserved syscall */
-    a7 -= CONFIG_SYS_RESERVED;
     /* Find the system call from the lookup table */
-    syscall_fn = (syscall_t)g_stublookup[a7];
+    syscall_fn = (syscall_t)g_stublookup[nbr - CONFIG_SYS_RESERVED];
+    if (syscall_fn == NULL) { return -ENOSYS; }
+
     /* Run the system call, save return value locally */
-    ret = syscall_fn(a7, a0, a1, a2, a3, a4, a5);
+    ret = syscall_fn((unsigned int )(nbr - CONFIG_SYS_RESERVED),
+        arg0, arg1, arg2, arg3, arg4, arg5);
 
     /* System call is now done */
     rtcb->flags &= ~TCB_FLAG_SYSCALL;
@@ -149,11 +146,13 @@ uint64_t *la64_syscall(uint64_t *regs)
 
   up_set_interrupt_context(true);
 
+  nbr = regs[REG_A7];
+
 #ifdef CONFIG_DEBUG_SYSCALL_INFO
-  syslog(LOG_EMERG, "Entry: regs: %p cmd: %ld\n", regs, regs[REG_A7]);
+  //syslog(LOG_EMERG, "la64_syscall Entry: nbr=%ld regs=%p ERA=0x%lx\n", (long)nbr, regs, (unsigned long)regs[REG_ERA]);
+  //syslog(LOG_EMERG, "la64_syscall: nbr=%ld this_task=%p xcp.regs=%p regs=%p\n", (long)regs[REG_A7], tcb, tcb ? tcb->xcp.regs : NULL, regs);
 #endif
 
-  nbr = regs[REG_A7];
   if (nbr != SYS_restore_context)
   {
     regs[REG_ERA] += 4;
@@ -288,11 +287,11 @@ uint64_t *la64_syscall(uint64_t *regs)
 #ifdef CONFIG_DEBUG_SYSCALL_INFO
   if (regs[REG_A7] <= SYS_switch_context)
     {
-      syslog(LOG_EMERG, "SWInt Return: Context switch!, regs = %p\n", regs);
+      //sinfo("SWInt Return: Context switch!, regs = %p\n", regs);
     }
   else
     {
-      syslog(LOG_EMERG, "SWInt Return: %" PRIxPTR "\n", regs[REG_A7]);
+      //sinfo("SWInt Return: %" PRIxPTR "\n", regs[REG_A7]);
     }
 #endif
   up_set_interrupt_context(false);

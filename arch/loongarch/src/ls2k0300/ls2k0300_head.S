@@ -195,8 +195,9 @@ _start:
   addi.d  t0, t0, 8
   b     1b
 2:
-  /* Initialize stack pointer (already done by bootloader, but ensure it) */
-  la.abs sp, g_idle_topstack
+  /* Initialize stack pointer */
+  la.abs t0, g_idle_topstack
+  ld.d  sp, t0, 0
 
   /* GPIO aux to UART0 */
   li.d  t0, TO_UNCAC(0x16000498)

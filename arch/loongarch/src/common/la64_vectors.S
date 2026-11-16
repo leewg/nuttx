@@ -177,7 +177,7 @@ SYM_FUNC_START(handle_sys)
   SAVE_ALL
 
   move  a0, sp    /* a0 = regs */
-  ENTER_INT_STACK
+  //ENTER_INT_STACK
   la.abs  t0, do_syscall
   jirl  ra, t0, 0
 
@@ -271,11 +271,16 @@ SYM_FUNC_START(la64_jump_to_user)
   st.d  a3, t0, TP_A2 /* argv */
   st.d  a4, t0, TP_SP /* user sp */
 
+#if 0
   li.d  t1, (CSR_PRMD_PPLV_USER | CSR_PRMD_PIE)
   csrwr t1, LA_CSR_PRMD
 
   li.d  t1, (CSR_CRMD_PLV_USER | CSR_CRMD_IE)
   csrwr t1, LA_CSR_CRMD
+#else
+  li.d  t1, (CSR_PRMD_PPLV_USER | CSR_PRMD_PIE)
+  st.d  t1, t0, TP_PRMD          /* 写进 regs，供 RESTORE_SOME 恢复 */
+#endif
 
   /* sp point to ready regs */
   move  sp, t0
