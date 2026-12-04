@@ -24,6 +24,10 @@ set(SRCS ls2k0300_head.S ls2k0300_start.c ls2k0300_irq.c)
 
 list(APPEND SRCS ls2k0300_timerisr.c ls2k0300_serial.c)
 
+if(CONFIG_BUILD_KERNEL)
+  list(APPEND SRCS ls2k0300_mm_init.c)
+endif()
+
 if(CONFIG_BUILD_PROTECTED)
   list(APPEND SRCS ls2k0300_userspace.c)
 endif()

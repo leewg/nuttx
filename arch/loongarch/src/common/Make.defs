@@ -51,3 +51,17 @@ endif
 ifeq ($(CONFIG_ENABLE_ALL_SIGNALS),y)
 CMN_CSRCS += la64_sigdeliver.c la64_schedulesigaction.c
 endif
+
+ifeq ($(CONFIG_ARCH_USE_MMU),y)
+	CMN_CSRCS += la64_mmu.c
+endif
+
+ifeq ($(CONFIG_ARCH_KERNEL_STACK),y)
+	CMN_CSRCS += la64_addrenv_kstack.c
+endif
+
+ifeq ($(CONFIG_ARCH_ADDRENV),y)
+	CMN_CSRCS += la64_addrenv.c la64_pgalloc.c la64_addrenv_utils.c
+	CMN_CSRCS += la64_addrenv_pgmap.c la64_addrenv_perms.c
+	CMN_CSRCS += la64_addrenv_shm.c
+endif

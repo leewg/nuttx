@@ -55,6 +55,22 @@ if(NOT CONFIG_BUILD_FLAT)
   endif()
 endif()
 
+if(CONFIG_ARCH_USE_MMU)
+    list(APPEND SRCS la64_mmu.c
+endif()
+
+if(CONFIG_ARCH_KERNEL_STACK)
+    list(APPEND SRCS la64_addrenv_kstack.c)
+endif()
+
+
+
+if(CONFIG_ARCH_ADDRENV)
+    list(APPEND SRCS la64_addrenv.c la64_pgalloc.c la64_addrenv_perms.c)
+    list(APPEND SRCS la64_addrenv_utils.c la64_addrenv_shm.c)
+    list(APPEND SRCS la64_addrenv_pgmap.c )
+endif()
+
 target_sources(arch PRIVATE ${SRCS})
 
 nuttx_add_aux_library(STARTUP_OBJS crt0.c)

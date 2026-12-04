@@ -29,6 +29,10 @@ HEAD_ASRC = ls2k0300_head.S
 # Specify our C code within this directory to be included
 CHIP_CSRCS  = ls2k0300_serial.c ls2k0300_timerisr.c ls2k0300_irq.c ls2k0300_start.c
 
+ifeq ($(CONFIG_BUILD_KERNEL),y)
+CHIP_CSRCS += ls2k0300_mm_init.c
+endif
+
 ifeq ($(CONFIG_BUILD_PROTECTED),y)
 CHIP_CSRCS += ls2k0300_userspace.c
 endif

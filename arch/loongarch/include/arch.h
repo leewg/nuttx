@@ -119,6 +119,50 @@
 #define SYM_FUNC_END(name)  \
   SYM_END(name, SYM_T_FUNC)
 
+
+#ifdef CONFIG_ARCH_ADDRENV
+
+/* Amount of static page tables allocated for an address environment */
+#define ARCH_SPGTS   (ARCH_PGT_LEVELS - 1)
+#endif
+
+/****************************************************************************
+ * Public Types
+ ****************************************************************************/
+
+#ifdef CONFIG_ARCH_ADDRENV
+#ifndef __ASSEMBLY__
+
+/* A task group must have its L1 table in memory always, and the rest can
+ * be dynamically committed to memory (and even swapped).
+ *
+ * In this implementation level tables except the final level N are always
+ * kept in static memory, while the level N tables are always dynamically
+ * allocated. There is one static page per level in `spgtables[]`.
+ *
+ * For Loongarch64 this means that:
+ * - A task can not have more than 1GB of memory allocated. This should be
+ *   plenty enough...
+ * - The minimum amount of memory needed for page tables per task is 12K,
+ *   which gives access to 2MB of memory. This is plenty for many tasks.
+ */
+
+struct arch_addrenv_s
+{
+  uintptr_t spgtables[ARCH_SPGTS];  /* [0]=PGD_pa, [1]=PUD_pa, [2]=PMD_pa */
+
+  uintptr_t textvbase;  /* .text vaddr */
+  uintptr_t datavbase;  /* .data/.bss vaddr */
+  uintptr_t heapvbase;  /* Heap vaddr */
+  size_t    heapsize;   /* Mapped heap size */
+  uint16_t  asid;       /* ASID (1 ~ 1023) */
+};
+
+typedef struct arch_addrenv_s arch_addrenv_t;
+#endif /* __ASSEMBLY__ */
+#endif /* CONFIG_ARCH_ADDRENV */
+
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/

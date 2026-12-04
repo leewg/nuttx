@@ -189,9 +189,9 @@ SYM_FUNC_START(handle_tlb_refill)
   csrwr t0, LA_CSR_TLBRSAVE
   csrrd t0, LA_CSR_PGD
   lddir t0, t0, 3 /* Iterate PGD -> PUD */
-#ifdef CONFIG_PGTABLE_LEVELS > 3
+#ifdef ARCH_PGT_MAX_LEVELS > 3
   lddir t0, t0, 2 /* Iterate PUD -> PME */
-#elif CONFIG_PGTABLE_LEVELS > 2
+#elif ARCH_PGT_MAX_LEVELS > 2
   lddir t0, t0, 1 /* Iterate PMD -> PTE */
 #endif
   ldpte t0, 0     /* load even pte */

@@ -157,6 +157,10 @@ void __ls2k0300_start(void)
   dump_la_csr_info();
   dump_la_int_info();
 
+#ifdef CONFIG_BUILD_KERNEL
+  ls2k0300_mm_init();
+#endif
+
 #ifdef CONFIG_BUILD_PROTECTED
   ls2k0300_userspace();
 #endif
