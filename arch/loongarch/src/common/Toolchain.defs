@@ -38,8 +38,8 @@ endif
 
 ARCHOPTIMIZATION += -mstrict-align
 
-ARCHCFLAGS += -mabi=lp64d -mcmodel=normal -mstrict-align -fno-builtin-printf -fno-builtin-sprintf -Wno-implicit-function-declaration
-ARCHCXXFLAGS += -mabi=lp64d -mcmodel=normal -mstrict-align -fno-builtin-printf -fno-builtin-sprintf -Wno-implicit-function-declaration
+ARCHCFLAGS += -mabi=lp64d -mcmodel=normal -mstrict-align -fno-builtin-printf -fno-builtin-sprintf -Wno-implicit-function-declaration -fno-pic -fno-pie -mdirect-extern-access
+ARCHCXXFLAGS += -mabi=lp64d -mcmodel=normal -mstrict-align -fno-builtin-printf -fno-builtin-sprintf -Wno-implicit-function-declaration -fno-pic -fno-pie -mdirect-extern-access
 
 ifeq ($(CONFIG_DEBUG_CUSTOMOPT),y)
   ARCHOPTIMIZATION += $(CONFIG_DEBUG_OPTLEVEL)

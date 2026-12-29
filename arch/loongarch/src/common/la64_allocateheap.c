@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 #include <nuttx/nuttx.h>
 
+#include <stdint.h>
 #include <sys/types.h>
 #include <nuttx/debug.h>
 
@@ -96,7 +97,41 @@ void weak_function up_allocate_kheap(void **heap_start, size_t *heap_size)
 void weak_function up_allocate_heap(void **heap_start, size_t *heap_size)
 #endif
 {
-#if defined(CONFIG_BUILD_PROTECTED) && defined(CONFIG_MM_KERNEL_HEAP)
+#if defined (CONFIG_BUILD_KERNEL)
+  /* Kernel mode: place kernel heap after g_idle_topstack (and aligned _end),
+   * strictly bounded within the first 128MB kernel DMW window.
+   */
+
+  uintptr_t kheap_base = (uintptr_t)g_idle_topstack;
+  uintptr_t end_align = (((uintptr_t)_end) + 15U) & ~(uintptr_t)15U;
+  uintptr_t kram_end = (uintptr_t)CONFIG_RAM_START + (128UL * 1024UL * 1024UL);
+  size_t avail;
+
+  if (kheap_base < end_align)
+  {
+    kheap_base = end_align;
+  }
+  if (kheap_base >= kram_end)
+  {
+    *heap_start = NULL;
+    *heap_size = 0;
+    syslog(LOG_EMERG, "kernel: invalid kheap_base=%p\n", (void *)kheap_base);
+    return;
+  }
+  avail = (size_t)(kram_end - kheap_base);
+
+#ifdef CONFIG_MM_KERNEL_HEAPSIZE
+  *heap_size = (avail < (size_t)CONFIG_MM_KERNEL_HEAPSIZE) ?
+                avail : (size_t)CONFIG_MM_KERNEL_HEAPSIZE;
+#else
+  *heap_size = avail;
+#endif
+
+  *heap_start = (void *)kheap_base;
+
+  syslog(LOG_EMERG, "kernel: kheap_start=%p, kheap_size=0x%"PRIx64"\n",
+         *heap_start, *heap_size);
+#elif defined(CONFIG_BUILD_PROTECTED) && defined(CONFIG_MM_KERNEL_HEAP)
   /* Get the unaligned size and position of the user-space heap.
    * This heap begins after the user-space .bss section at an offset
    * of CONFIG_MM_KERNEL_HEAPSIZE (subject to alignment).
@@ -147,8 +182,8 @@ void weak_function up_allocate_kheap(void **heap_start, size_t *heap_size)
    */
 
   *heap_start = (void *)USERSPACE->us_bssend;
-  *heap_size  = ubase - (uintptr_t)USERSPACE->us_bssend;
+  *heap_size = ubase - (uintptr_t)USERSPACE->us_bssend;
 
-  syslog(LOG_EMERG, "kheap: heap_start=0x%p, heap_size=0x%"PRIx64"\n", *heap_start, *heap_size);
+  syslog(LOG_EMERG, "protected: kheap_start=0x%p, kheap_size=0x%"PRIx64"\n", *heap_start, *heap_size);
 }
 #endif

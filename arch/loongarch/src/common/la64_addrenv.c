@@ -60,6 +60,7 @@
 
 #include <errno.h>
 #include <assert.h>
+#include <string.h>
 #include <nuttx/debug.h>
 
 #include <nuttx/addrenv.h>
@@ -139,11 +140,13 @@ static uint16_t la64_alloc_asid(void)
     asid = g_next_asid;
     g_next_asid = (asid >= ASID_MAX) ? ASID_MIN : (asid + 1);
     mmu_inv_tlb_all();
-  } else {
-    mmu_inv_tlb_asid(asid);
+  }
+  else
+  {
+    mmu_inv_tlb_by_asid(asid);
   }
 
-  leave_critial_section(flags);
+  leave_critical_section(flags);
   return asid;
 }
 
@@ -160,13 +163,13 @@ static void la64_free_asid(uint16_t asid)
   if (asid >= ASID_MIN && asid <= ASID_MAX)
   {
     irqstate_t flags = enter_critical_section();
-    mmu_inv_tlb_asid(asid);
+    mmu_inv_tlb_by_asid(asid);
     g_asid_bitmap[asid>>6] &= ~(1ULL << (asid & 63));
     leave_critical_section(flags);
   }
 }
 
-static inline vaddr_is_shm(uintptr_t vaddr)
+static int vaddr_is_shm(uintptr_t vaddr)
 {
 #if defined(CONFIG_ARCH_SHM_VBASE) && defined(ARCH_SHM_VEND)
   return vaddr >= CONFIG_ARCH_SHM_VBASE && vaddr < ARCH_SHM_VEND;
@@ -190,14 +193,15 @@ static int create_region(arch_addrenv_t *addrenv, uintptr_t vaddr,
 {
   uintptr_t ptlast;
   uintptr_t paddr;
-  int       npages, i;
+  int       npages;
+  int       i;
 
-  ppages = MM_NPAGES(size);
+  npages = MM_NPAGES(size);
 
   for (i = 0; i < npages; i++)
   {
     paddr = la64_get_pgtable(addrenv, vaddr);
-    if (vaddr == 0)
+    if (paddr == 0)
     {
       return -ENOMEM;
     }
@@ -397,7 +401,7 @@ int up_addrenv_create(size_t textsize, size_t datasize, size_t heapsize,
    */
 
   addrenv->heapvbase = heapbase;
-  addrenv->heapsize = (size_t)ret << MM_PGSHIFT;
+  addrenv->heapsize = MM_PGALIGNUP(heapsize);
 
   /* Save the text base */
 
@@ -594,8 +598,12 @@ ssize_t up_addrenv_heapsize(const arch_addrenv_t *addrenv)
 
 int up_addrenv_select(const arch_addrenv_t *addrenv)
 {
-  DEBUGASSERT(addrenv && addrenv->satp);
+  DEBUGASSERT(addrenv && addrenv->pgd);
   mmu_write_pgdl(addrenv->pgd, addrenv->asid);
+
+  UP_DMB();
+  UP_ISB();
+
   return OK;
 }
 

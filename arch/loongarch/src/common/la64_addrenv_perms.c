@@ -96,6 +96,7 @@ static int modify_region(uintptr_t vstart, uintptr_t vend, uintptr_t setmask)
   /* When all is set and done, flush the data caches */
 
   UP_ISB();
+  mmu_inv_tlb_by_asid(mmu_get_asid());
   UP_DMB();
 
   return OK;
@@ -135,7 +136,7 @@ int up_addrenv_mprot(arch_addrenv_t *addrenv, uintptr_t addr, size_t len,
   setmask = 0;
   vend    = addr + MM_PGALIGNUP(len);
 
-  if (prot & PROT_READ)
+  if (!(prot & PROT_READ))
     {
       setmask |= PTE_NR;
     }
@@ -145,7 +146,7 @@ int up_addrenv_mprot(arch_addrenv_t *addrenv, uintptr_t addr, size_t len,
       setmask |= (PTE_D | PTE_W);
     }
 
-  if (prot & PROT_EXEC)
+  if (!(prot & PROT_EXEC))
     {
       setmask |= PTE_NX;
     }

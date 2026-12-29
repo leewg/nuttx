@@ -26,6 +26,9 @@
 
 #include <nuttx/config.h>
 
+#include <errno.h>
+#include <string.h>
+#include <sys/mman.h>
 #include <nuttx/arch.h>
 #include <nuttx/addrenv.h>
 #include <nuttx/irq.h>
@@ -33,8 +36,6 @@
 #include <nuttx/sched.h>
 
 #include <arch/barriers.h>
-
-#include <sys/mman.h>
 
 #include "la64_mmu.h"
 
@@ -83,11 +84,11 @@ uintptr_t up_addrenv_find_page(arch_addrenv_t *addrenv, uintptr_t vaddr)
 
   /* Get the kernel addressable virtual address of the page directory root */
 
-  lnaddr = la64_pgvaddr(addrenv->pgd);
+  lnvaddr = la64_pgvaddr(addrenv->pgd);
 
   /* Make table walk to find the page */
 
-  for (ptlevel = MMU_L1_MMU_L1_PGD, ptlevel < MMU_PGT_LEVELS; ptlevel++)
+  for (ptlevel = MMU_L1_PGD; ptlevel < MMU_PGT_LEVELS; ptlevel++)
     {
       paddr = mmu_pte_to_paddr(mmu_ln_getentry(ptlevel, lnvaddr, vaddr));
       if (paddr == 0)
@@ -217,7 +218,7 @@ int up_addrenv_kmap_pages(void **pages, unsigned int npages, uintptr_t vaddr,
                           int prot)
 {
   struct arch_addrenv_s *addrenv = &g_kernel_addrenv;
-  int mask = PTE_V | PTE_P | PTE_G | PTE_MAC_CC;
+  uint64_t mask = PTE_V | PTE_P | PTE_G | PTE_MAT_CC;
 
   /* Sanity checks */
 
@@ -232,7 +233,7 @@ int up_addrenv_kmap_pages(void **pages, unsigned int npages, uintptr_t vaddr,
       mask |= (PTE_W | PTE_D);
     }
 
-  if (prot & PROT_EXEC)
+  if (!(prot & PROT_EXEC))
     {
       mask |= PTE_NX;
     }

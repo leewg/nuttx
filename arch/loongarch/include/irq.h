@@ -33,6 +33,7 @@
 
 #include <nuttx/config.h>
 #include <arch/types.h>
+#include <stdbool.h>
 
 #ifndef __ASSEMBLY__
 #  include <stdint.h>
@@ -134,15 +135,33 @@
 #define REG_R30  (30)
 #define REG_R31  (31)
 /* Saved special registers */
-#define CSR_CRMD    (32) /* Thread switch */
-#define CSR_PRMD    (33) /* save these */
-#define CSR_EUEN    (34) /* FPU */
-#define CSR_ESTAT   (35) /* IP status, ECODE */
-#define CSR_ERA     (36) /* Exception Return Addr */
-#define CSR_ECFG    (37) /* IP enable */
-#define CSR_BADV    (38) /* Bad Vaddr */
 
-#define INT_XCPT_REGS    (40)
+/* Mandatory CSRs: required for ertn and task scheduling */
+#define CSR_ERA     (32) /* Exception Return Addr */
+#define CSR_PRMD    (33) /* Previous Mode (PPLV/PI/PWE) */
+#define _CSR_NEXT_0 (34)
+
+/* Conditional CSR: required when lazy/per-task FPU switching is enabled */
+#ifdef CONFIG_ARCH_FPU
+#  define CSR_EUEN    (_CSR_NEXT_0) /* FPU/LSX/LASX enable */
+#  define _CSR_NEXT_1 (_CSR_NEXT_0 + 1)
+#else
+#  define _CSR_NEXT_1 (_CSR_NEXT_0)
+#endif
+
+/* Optional debug/diagnostic CSRs */
+#ifdef LA64_DEBUG
+#  define CSR_CRMD    (_CSR_NEXT_1 + 0) /* Thread switch */
+#  define CSR_ESTAT   (_CSR_NEXT_1 + 1) /* IP status, ECODE */
+#  define CSR_ECFG    (_CSR_NEXT_1 + 2) /* IP enable */
+#  define CSR_BADV    (_CSR_NEXT_1 + 3) /* Bad Vaddr */
+#  define _CSR_END    (_CSR_NEXT_1 + 4)
+#else
+#  define _CSR_END    (_CSR_NEXT_1)
+#endif
+
+/* Round up to an even register count to keep 16-byte stack alignment */
+#define INT_XCPT_REGS    (((_CSR_END) + 1) & ~1)
 
 #ifdef CONFIG_ARCH_FPU
 #  define REG_F0        (0)
@@ -199,13 +218,8 @@
 #define XCPTCONTEXT_REGS (INT_XCPT_REGS + FPU_XCPT_REGS)
 #define XCPTCONTEXT_SIZE (INT_XCPT_SIZE + FPU_XCPT_SIZE)
 
-#ifdef CONFIG_ARCH_FPU
-# if XCPTCONTEXT_SIZE < (TP_FCSR + sizeof(uint64_t))
-#  error "XCPTCONTEXT_SIZE too small for FPU context (FP_FCSR0 out of range)"
-# endif
-# if XCPTCONTEXT_SIZE % 16 != 0
-#  error "INT_CTX_REGS and FPU_CTX_REGS must be an even number to ensure the stack is aligned to 16 bytes"
-# endif
+#if XCPTCONTEXT_SIZE % 16 != 0
+#  error "XCPTCONTEXT_SIZE must be 16-byte aligned"
 #endif
 
 /* stack space offset */
@@ -241,13 +255,18 @@
 #define TP_S6    (REG_R29 * INT_REG_WIDTH)    /* $29 - Saved 6 */
 #define TP_S7    (REG_R30 * INT_REG_WIDTH)    /* $30 - Saved 7 */
 #define TP_S8    (REG_R31 * INT_REG_WIDTH)    /* $31 - Saved 8 */
-#define TP_CRMD  (CSR_CRMD  * INT_REG_WIDTH)  /* Thread switch */
-#define TP_PRMD  (CSR_PRMD  * INT_REG_WIDTH)  /* save these */
-#define TP_EUEN  (CSR_EUEN  * INT_REG_WIDTH)  /* FPU */
-#define TP_ESTAT (CSR_ESTAT * INT_REG_WIDTH)  /* IP status, ECODE */
+
 #define TP_ERA   (CSR_ERA   * INT_REG_WIDTH)  /* Exception Return Addr */
-#define TP_ECFG  (CSR_ECFG  * INT_REG_WIDTH)  /* IP enable */
-#define TP_BADV  (CSR_BADV  * INT_REG_WIDTH)  /* Bad Vaddr */
+#define TP_PRMD  (CSR_PRMD  * INT_REG_WIDTH)  /* save these */
+#ifdef CONFIG_ARCH_FPU
+#  define TP_EUEN  (CSR_EUEN  * INT_REG_WIDTH)  /* FPU */
+#endif
+#ifdef LA64_DEBUG
+#  define TP_CRMD  (CSR_CRMD  * INT_REG_WIDTH)  /* Thread switch */
+#  define TP_ESTAT (CSR_ESTAT * INT_REG_WIDTH)  /* IP status, ECODE */
+#  define TP_ECFG  (CSR_ECFG  * INT_REG_WIDTH)  /* IP enable */
+#  define TP_BADV  (CSR_BADV  * INT_REG_WIDTH)  /* Bad Vaddr */
+#endif
 
 #ifdef CONFIG_ARCH_FPU
 #define TP_F0   (REG_F0   * FPU_REG_WIDTH + INT_XCPT_SIZE)
@@ -291,6 +310,9 @@
 #define TP_FCC6 (REG_FCC6 * FPU_REG_WIDTH + INT_XCPT_SIZE)
 #define TP_FCC7 (REG_FCC7 * FPU_REG_WIDTH + INT_XCPT_SIZE)
 #define TP_FCSR (REG_FCSR * FPU_REG_WIDTH + INT_XCPT_SIZE)
+#  if XCPTCONTEXT_SIZE < (TP_FCSR + FPU_REG_WIDTH)
+#    error "XCPTCONTEXT_SIZE too small for FPU context (TP_FCSR out of range)"
+#  endif
 #endif
 
 /* friendly define */
@@ -326,13 +348,18 @@
 #define REG_S6    (REG_R29)    /* $29 - Saved 6 */
 #define REG_S7    (REG_R30)    /* $30 - Saved 7 */
 #define REG_S8    (REG_R31)    /* $31 - Saved 8 */
-#define REG_CRMD  CSR_CRMD     /* Thread switch */
-#define REG_PRMD  CSR_PRMD     /* save these */
-#define REG_EUEN  CSR_EUEN     /* FPU */
-#define REG_ESTAT CSR_ESTAT    /* IP status, ECODE */
+
 #define REG_ERA   CSR_ERA      /* Exception Return Addr */
-#define REG_ECFG  CSR_ECFG     /* IP enable */
-#define REG_BADV  CSR_BADV     /* Bad Vaddr */
+#define REG_PRMD  CSR_PRMD     /* save these */
+#ifdef CONFIG_ARCH_FPU
+#  define REG_EUEN  CSR_EUEN     /* FPU */
+#endif
+#ifdef LA64_DEBUG
+#  define REG_CRMD  CSR_CRMD     /* Thread switch */
+#  define REG_ESTAT CSR_ESTAT    /* IP status, ECODE */
+#  define REG_ECFG  CSR_ECFG     /* IP enable */
+#  define REG_BADV  CSR_BADV     /* Bad Vaddr */
+#endif
 
 #define zero  $r0
 #define ra    $r1
@@ -503,8 +530,6 @@ static inline irqstate_t up_irq_save(void)
     uint32_t flags = 0;
 
     return __csrxchg(flags, CSR_CRMD_IE, LA_CSR_CRMD);
-
-    return flags;
 }
 
 /****************************************************************************

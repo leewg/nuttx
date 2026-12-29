@@ -43,11 +43,11 @@
  ****************************************************************************/
 
 /* 4KB page, 4 page leveels, 512 entries per table */
+#define LA64_PGD_SHIFT  39
+#define LA64_PUD_SHIFT  30
+#define LA64_PMD_SHIFT  21
 #define LA64_PTE_SHIFT  12
 #define LA64_PTE_WIDTH  9
-#define LA64_PMD_SHIFT  21
-#define LA64_PUD_SHIFT  30
-#define LA64_PGD_SHIFT  39
 
 /****************************************************************************
  * Private Types
@@ -77,18 +77,17 @@ static void la64_setup_ptwalker(void)
   unsigned long pmd_i = 0, pmd_w = 0;
   unsigned long pte_i = 0, pte_w = 0;
 
-  pgd_i = PGDIR_SHIFT;
-  pgd_w = PaGE_SHIFT - 3;
-#if CONFIG_PGTABLE_LEVELS > 3
-  pud_i = PUD_SHIFT;
-  pud_w = PAGE_SHIFT - 3;
-#endif
-#if CONFIG_PGTABLE_LEVELS > 2
-  pmd_i = PMD_SHIFT;
-  pmd_w = PAGE_SHIFT - 3;
-#endif
-  pte_i = PAGE_SHIFT;
-  pte_w = PAGE_SHIFT - 3;
+  pgd_i = 0x27;
+  pgd_w = 0x9;
+
+  pud_i = 0x1e;
+  pud_w = 0x9;
+
+  pmd_i = 0x15;
+  pmd_w = 0x9;
+
+  pte_i = 0xc;
+  pte_w = 0x9;
 
   pwctl0 = pte_i | pte_w << 5 | pmd_i << 10 | pmd_w << 15 | pud_i << 20 | pud_w << 25;
   pwctl1 = pgd_i | pgd_w << 6;
@@ -96,8 +95,8 @@ static void la64_setup_ptwalker(void)
   csr_write64(pwctl0, LA_CSR_PWCTL0);
   csr_write64(pwctl1, LA_CSR_PWCTL1);
 
-  csr_write64((uint64_t)g_la64_invalid_pgdh, LA_CSR_PGDH);
-  csr_write64((uint64_t)g_la64_invalid_pgdl, LA_CSR_PGDL);
+  csr_write64((uint64_t)la64_pgpaddr(g_la64_invalid_pgdh), LA_CSR_PGDH);
+  csr_write64((uint64_t)la64_pgpaddr(g_la64_invalid_pgdl), LA_CSR_PGDL);
 }
 
 /****************************************************************************
@@ -110,11 +109,11 @@ static void dump_pgtable(const size_t * pgt, uint32_t len, const char * name)
   for (uint32_t i = 0; i < len ; i++)
     {
       uintptr_t pte = (uintptr_t)pgt[i];
-      if (pte & PTE_VALID)
+      if (pte & PTE_V)
         {
           minfo("#%03d paddr:%09lx flags:%03x %s\n", i,
                 mmu_pte_to_paddr(pte), MMUFD(pte),
-                (pte & PTE_LEAF_MASK)? "" : ">>>");
+                (pte & PTE_PA_MASK)? "" : ">>>");
         }
     }
 }
@@ -134,11 +133,12 @@ static void dump_pgtable(const size_t * pgt, uint32_t len, const char * name)
 
 void ls2k0300_mm_init(void)
 {
-  minfo("mmu_enable: pgdh=%lx, pgdl=%lx\n", g_la64_invalid_pgdh, g_la64_invalid_pgdl);
+  minfo("mmu_enable: pgdh=%lx, pgdl=%lx\n",
+      la64_pgpaddr(g_la64_invalid_pgdh), la64_pgpaddr(g_la64_invalid_pgdl));
 
-  write_csr_pagesize(PS_DEFAULT_SIZE);
-  write_csr_stlbpgsize(PS_DEFAULT_SIZE);
-  write_csr_tlbrefill_pagesize(PS_DEFAULT_SIZE);
+  write_csr_pagesize(MMU_PAGE_SHIFT);
+  write_csr_stlbpsize(MMU_PAGE_SHIFT);
+  write_csr_tlbrefill_pagesize(MMU_PAGE_SHIFT);
 
   la64_setup_ptwalker();
 }

@@ -43,7 +43,7 @@ list(APPEND SRCS la64_sigdeliver.c la64_schedulesigaction.c)
 list(APPEND SRCS la64_allocateheap.c )
 list(APPEND SRCS la64_stable_timer.c)
 
-list(APPEND SRCS la64_debug.c la64_backtrace.c la64_checkstack.c)
+list(APPEND SRCS la64_debug.c la64_backtrace.c la64_checkstack.c, la64_tcbinfo.c)
 
 if(NOT CONFIG_BUILD_FLAT)
   list(APPEND SRCS la64_task_start.c la64_pthread_start.c)

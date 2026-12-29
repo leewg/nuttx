@@ -37,7 +37,7 @@ CMN_CSRCS += la64_stable_timer.c
 CMN_CSRCS += la64_exception.c la64_doirq.c la64_swint.c
 CMN_CSRCS += la64_percpu.c
 
-CMN_CSRCS += la64_debug.c la64_backtrace.c la64_checkstack.c
+CMN_CSRCS += la64_debug.c la64_backtrace.c la64_checkstack.c la64_tcbinfo.c
 
 ifneq ($(CONFIG_BUILD_FLAT),y)
 CMN_CSRCS += la64_task_start.c

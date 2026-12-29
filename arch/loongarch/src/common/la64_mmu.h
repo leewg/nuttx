@@ -26,6 +26,9 @@
 #include <nuttx/config.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <string.h>
+#include <arch/arch.h>
+#include <arch/csr.h>
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -36,7 +39,7 @@
 #define LOONGARCH_DMW1_BASE  0x9000000000000000ULL /* Coherent Cached */
 
 #define la64_pgvaddr(pa)  ((uintptr_t)(pa) | LOONGARCH_DMW1_BASE)
-#define la64_pgpaddr(va)  ((uintptr_t)(va) & ~LOONGARCH_DMW1_BASE)
+#define la64_pgpaddr(va)  ((uintptr_t)(va) & 0x0000ffffffffffffULL)
 #define la64_pgwipe(pa)   memset((void *)la64_pgvaddr(pa), 0, MMU_PAGE_SIZE)
 
 /* 4KB page size, 4-level page table, 48bit user vaddr space */
@@ -62,10 +65,10 @@
 #define MMU_SECTION_ALIGN_MASK  (MMU_L3_PAGE_SIZE - 1)
 #define MMU_USER_MAX_VADDR      (1ULL << 48)
 
-/* LoongArch PTE bit define(TLBEL0/1) */
+/* LoongArch PTE bit define(TLBELO0/1) */
 #define PTE_V           (1ULL << 0) /* Valid */
 #define PTE_D           (1ULL << 1) /* Dirty */
-#define PTE_PLV_KERN    (1ULL << 2) /* PLV=0 */
+#define PTE_PLV_KERN    (0ULL << 2) /* PLV=0 */
 #define PTE_PLV_USER    (3ULL << 2) /* PLV=3 */
 #define PTE_MAT_SUC     (0ULL << 4) /* MAT=0, strong seq uncached */
 #define PTE_MAT_CC      (1ULL << 4) /* MAT=1, coherent cached */
@@ -77,17 +80,15 @@
 #define PTE_RPLV        (1ULL << 63) /* Restricted PLV */
 
 /* filter physical page frame[47:12] */
-#define PTE_PA_MASK     0x0000fffffffff000ULL
+#define PTE_PA_MASK     0x0000fffffffff00ULL
 
-/* Intermediate directory entry flag(LoongArch LDDIR directly
- * reads the pure physical address; permission bits must not
- * be mixed in) */
+/* Intermediate directory entries only store pure physical base address */
 #define MMU_UPGT_FLAGS    (0ULL)
 #define MMU_KPGT_FLAGS    (0ULL)
 
 /* User mode section permission */
 #define MMU_UTEXT_FLAGS   (PTE_V | PTE_P | PTE_PLV_USER | PTE_MAT_CC)
-#define MMU_UDATA_FLAGS   (PTE_V | PTE_P | PTE_D | PTE_W |\
+#define MMU_UDATA_FLAGS   (PTE_V | PTE_P | PTE_D | PTE_W | \
                            PTE_PLV_USER | PTE_MAT_CC | PTE_NX)
 
 /****************************************************************************
@@ -107,13 +108,13 @@ static inline bool la64_uservaddr(uintptr_t vaddr)
 
 static inline uintptr_t mmu_pte_to_paddr(uintptr_t pte)
 {
-  return (uintptr_t)(pte & PTE_PA_MASK);
+  return pte & PTE_PA_MASK;
 }
 
 static inline uintptr_t mmu_get_pgdl_pgbase(void)
 {
   uintptr_t pgdl;
-  __asm__ __volatile__("csrrd %0, %1" : "=r"(pgdl) : "i"(LOONGARCH_CSR_PGDL));
+  __asm__ __volatile__("csrrd %0, %1" : "=r"(pgdl) : "i"(LA_CSR_PGDL));
   return pgdl;
 }
 
@@ -127,26 +128,26 @@ static inline void mmu_write_pgdl(uintptr_t pgd_pa, uint16_t asid)
     "ibar 0\n"
     :
     : "r"(asid_val), "r"(pgd_pa),
-      "i"(LOONGARCH_CSR_ASID), "i"(LOONGARCH_CSR_PGDL);
+      "i"(LA_CSR_ASID), "i"(LA_CSR_PGDL)
     : "memory"
   );
 }
 
-/* Refresh the single TLB by the vaddr */
+/* Refresh single TLB entry by vaddr */
 static inline void mmu_inv_tlb_by_vaddr(uintptr_t vaddr)
 {
   uint64_t asid;
-  __asm__ __volatile__("csrrd %0, %1" : "=r"(asid) : "i"(LOONGARCH_CSR_ASID));
+  __asm__ __volatile__("csrrd %0, %1" : "=r"(asid) : "i"(LA_CSR_ASID));
   __asm__ __volatile__(
     "dbar 0\n"
     "invtlb 0x5, %0, %1\n"
     :
-    : "r"((uint64_t)(asid & 0x3ff)), "r"(vaddr & ~MMU_PAGE_MASK)
+    : "r"(asid & 0x3ff), "r"(vaddr & ~MMU_PAGE_MASK)
     : "memory"
   );
 }
 
-/* Refresh all TLB by a specified ASID */
+/* Refresh all TLB entries for a specified ASID */
 static inline void mmu_inv_tlb_by_asid(uint16_t asid)
 {
   __asm__ __volatile__(
@@ -158,23 +159,29 @@ static inline void mmu_inv_tlb_by_asid(uint16_t asid)
   );
 }
 
-/* Globally clear all non-global/all TLB entries */
+/* Globally clear all TLB entries */
 static inline void mmu_inv_tlb_all(void)
 {
-  __asm__ __volatile__("dbar 0\n invtlb 0x0, $zero, $zero\n" ::: "memory");
+  __asm__ __volatile__(
+    "dbar 0\n"
+    "invtlb 0x0, $zero, $zero\n"
+    :
+    :
+    : "memory"
+  );
 }
 
 static inline uint16_t mmu_get_asid(void)
 {
   uint64_t asid;
-  __asm__ __volatile__("csrrd %0, %1" : "=r"(asid) : "i"(LOONGARCH_CSR_ASID));
+  __asm__ __volatile__("csrrd %0, %1" : "=r"(asid) : "i"(LA_CSR_ASID));
   return (uint16_t)(asid & 0x3ff);
 }
 
 static inline void mmu_set_asid(uint16_t asid)
 {
   uint64_t val = asid & 0x3ff;
-  __asm__ __volatile__("csrwr %0, %1" :: "r"(val), "i"(LOONGARCH_CSR_ASID));
+  __asm__ __volatile__("csrwr %0, %1" : : "r"(val), "i"(LA_CSR_ASID) : "memory");
 }
 
 /****************************************************************************
@@ -190,9 +197,15 @@ void mmu_ln_restore(uint32_t ptlevel, uintptr_t lnvaddr, uintptr_t vaddr,
 #define mmu_ln_clear(ptlevel, lnvaddr, vaddr) \
   mmu_ln_restore(ptlevel, lnvaddr, vaddr, 0)
 
-int mmu_ln_map_region(uint32_t ptlevel, uintptr_t lnvaddr, uintptr_t paddr,
+void mmu_ln_map_region(uint32_t ptlevel, uintptr_t lnvaddr, uintptr_t paddr,
     uintptr_t vaddr, size_t size, uint64_t mmuflags);
 size_t mmu_get_region_size(uint32_t ptlevel);
+
+uintptr_t la64_get_pgtable(arch_addrenv_t *addrenv, uintptr_t vaddr);
+int la64_map_pages(arch_addrenv_t *addrenv, uintptr_t *pages,
+    unsigned int npages, uintptr_t vaddr, int prot);
+int la64_unmap_pages(arch_addrenv_t *addrenv, uintptr_t vaddr,
+    unsigned int npages);
 
 #endif /* __ASSEMBLY__ */
 #endif /* ___ARCH_LOONGARCH_SRC_COMMON_LA64_MMU_H_ */

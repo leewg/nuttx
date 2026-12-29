@@ -122,8 +122,10 @@
 
 #ifdef CONFIG_ARCH_ADDRENV
 
+/* All implementation have 4 levels of page tables */
+#define ARCH_PGT_MAX_LEVELS (4)
 /* Amount of static page tables allocated for an address environment */
-#define ARCH_SPGTS   (ARCH_PGT_LEVELS - 1)
+#define ARCH_SPGTS   (ARCH_PGT_MAX_LEVELS - 1)
 #endif
 
 /****************************************************************************
@@ -149,7 +151,7 @@
 
 struct arch_addrenv_s
 {
-  uintptr_t spgtables[ARCH_SPGTS];  /* [0]=PGD_pa, [1]=PUD_pa, [2]=PMD_pa */
+  uintptr_t pgd;        /* pgd/pgdl for tlb, pgdh for dmw */
 
   uintptr_t textvbase;  /* .text vaddr */
   uintptr_t datavbase;  /* .data/.bss vaddr */

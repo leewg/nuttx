@@ -63,6 +63,7 @@ void up_initial_state(struct tcb_s *tcb)
 #ifdef CONFIG_ARCH_KERNEL_STACK
     uintptr_t *kstack = xcp->kstack;
 #endif
+    syslog(LOG_EMERG, "up_initial_state: pid=%d name=%s\n", tcb->pid, tcb->name ? tcb->name : "(null)");
 
   /* Initialize the initial exception register context structure */
 
@@ -139,18 +140,20 @@ void up_initial_state(struct tcb_s *tcb)
 #endif
 
   /* user task: after ertn, enter PLV3 */
-  xcp->regs[REG_CRMD] = CSR_CRMD_IE | CSR_CRMD_PLV_KERNEL | CSR_CRMD_DA | CSR_CRMD_PG;
+  //xcp->regs[REG_CRMD] = CSR_CRMD_IE | CSR_CRMD_PLV_KERNEL | CSR_CRMD_DA | CSR_CRMD_PG;
+  //xcp->regs[REG_CRMD] = 0xb4;
   xcp->regs[REG_PRMD] = CSR_PRMD_PIE | CSR_PRMD_PPLV_KERNEL | CSR_PRMD_PWE;
 
 #ifndef CONFIG_BUILD_FLAT
   tcb->xcp.initregs = tcb->xcp.regs;
 #endif
 
-#ifdef CONFIG_ARCH_KERNEL_STACK
-  syslog(LOG_EMERG, "up_initial_state: pid=%d name=%s start=%p regs=%p SP=%lx ERA=%lx\n",
+//#ifdef CONFIG_ARCH_KERNEL_STACK
+  syslog(LOG_EMERG, "up_initial_state: pid=%d name=%s start=%p regs=%p SP=%lx ERA=%lx, PRMD=%lx\n",
       tcb->pid, tcb->name ? tcb->name : "(null)",
       (void *)tcb->start, (void *)xcp->regs,
       (unsigned long)xcp->regs[REG_SP],
-      (unsigned long)xcp->regs[REG_ERA]);
-#endif
+      (unsigned long)xcp->regs[REG_ERA],
+      (unsigned long)xcp->regs[REG_PRMD]);
+//#endif
 }

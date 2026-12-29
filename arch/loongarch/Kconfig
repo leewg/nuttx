@@ -6,27 +6,29 @@ if ARCH_LOONGARCH
 comment "LoongArch Options"
 
 choice
-	prompt "LoongArch chip selection"
-	default ARCH_CHIP_LOONGARCH_CUSTOM
+  prompt "LoongArch chip selection"
+  default ARCH_CHIP_LOONGARCH_CUSTOM
 
 config ARCH_CHIP_LS2K0300
-	bool "Loongson 2K0300"
+  bool "Loongson 2K0300"
   select ARCH_LA64
-	select ARCH_HAVE_INTERRUPTSTACK
-	select ARCH_HAVE_CUSTOMOPT
+  select ARCH_HAVE_INTERRUPTSTACK
+  select ARCH_HAVE_CUSTOMOPT
   select ARCH_HAVE_MMU
-  select ARCH_USE_MPU
+  select ARCH_HAVE_ADDRENV
+  select ARCH_NEED_ADDRENV_MAPPING
+#select ARCH_USE_MPU
   select ONESHOT
   select ONESHOT_COUNT
-	---help---
-		Loongson 2K0300 single-core processor.
-		Frequency: typically 800MHz - 1.2GHz
+  ---help---
+    Loongson 2K0300 single-core processor.
+    Frequency: typically 800MHz - 1.2GHz
 
 config ARCH_CHIP_LOONGARCH_CUSTOM
-    bool "Custom LoongArch chip"
-    select ARCH_CHIP_CUSTOM
-    ---help---
-       Select this option if there is no directory for the chip under arch/loongarch/src/.
+  bool "Custom LoongArch chip"
+  select ARCH_CHIP_CUSTOM
+  ---help---
+     Select this option if there is no directory for the chip under arch/loongarch/src/.
 
 endchoice   # LoongArch chip selection
 
@@ -38,62 +40,62 @@ config ARCH_LA32
 config ARCH_LA64
   bool
   default y
+  select ARCH_64BIT
   select LIBC_ARCH_ELF_64BIT if LIBC_ARCH_ELF
 
 config ARCH_HAVE_FPU
-	bool
-	default n
-	---help---
-		LS2K0300 does not support FPU.
+  bool
+  default n
+  ---help---
+    LS2K0300 does not support FPU.
 
 config RAM_START
-	hex "Start of RAM"
-	default 0x9000000000000000
-	---help---
-		The physical start address of usable RAM.
+  hex "Start address of RAM"
+  default 0x9000000000000000
+  ---help---
+    The virtual start address of usable RAM via DMW1 Cached window.
 
 config RAM_SIZE
-	int "End of RAM"
-	default 268435456
-	---help---
-		The physical end address of usable RAM(256MB).
+  int "Size of RAM(bytes)"
+  default 268435456
+  ---help---
+    Total physical RAM size in bytes(256MB).
 
 config ARCH_TEXT_BASE
-    hex "Start address of kernel is loaded"
-    default 0x9000000000200000
-    ---help---
-        Physical start address where kernel is loaded.
-        For LS2K0300 with PMON/U-Boot, typical value is 0x9000000000200000.
+  hex "Start address of kernel is loaded"
+  default 0x9000000000200000
+  ---help---
+    Virtual start address where kernel is loaded.
+    For LS2K0300 with PMON/U-Boot, typical value is 0x9000000000200000.
 
 config ARCH_HEAP_SIZE
-	hex "Heap Size"
-	default 0x04000000
-	---help---
-		Size of heap memory (64MB default).
-		Adjust based on application requirements.
+  hex "Size of Heap"
+  default 0x04000000
+  ---help---
+    Size of heap memory (64MB default).
 
 config ARCH_STACK_SIZE
-	hex "Stack Size"
-	default 0x01000000
-	---help---
-		Size of stack memory (16MB default).
-		Includes idle thread stack and interrupt stack.
+  hex "Size of Stack"
+  default 0x01000000
+  ---help---
+  Size of stack memory (16MB default).
+  Includes idle thread stack and interrupt stack.
 
 config ARCH_INTERRUPTSTACK
-	int "Interrupt stack size"
-	default 4096
-	---help---
-		Size of the interrupt stack for LS2K0300.
+  int "Interrupt stack size"
+  default 4096
+  ---help---
+    Size of the interrupt stack for LS2K0300.
 
 if !BARE_METAL
 
 config PREALLOC_TIMERS
-	int "Number of pre-allocated timers"
-	default 4
+  int "Number of pre-allocated timers"
+  default 4
 
 config PREALLOC_WDOGS
-	int "Number of pre-allocated watchdog timers"
-	default 2
+  int "Number of pre-allocated watchdog timers"
+  default 2
 
 endif
 
@@ -103,8 +105,8 @@ config ARCH_FAMILY
   default "la64"  if ARCH_LA64
 
 config ARCH_CHIP
-    string
-    default "ls2k0300"      if ARCH_CHIP_LS2K0300
+  string
+  default "ls2k0300"      if ARCH_CHIP_LS2K0300
 
 if ARCH_CHIP_LS2K0300
 source "arch/loongarch/src/ls2k0300/Kconfig"

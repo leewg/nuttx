@@ -85,7 +85,11 @@ void loongarch_mem_verify(void)
   uintptr_t stext_addr = (uintptr_t)&_stext;
   uintptr_t ebss_addr  = (uintptr_t)&_ebss;
   uintptr_t idle_top   = (uintptr_t)g_idle_topstack;
+#ifdef CONFIG_BUILD_KERNEL
+  uintptr_t ram_end    = (uintptr_t)CONFIG_RAM_START + (128UL * 1024UL * 1024UL);
+#else
   uintptr_t ram_end    = (uintptr_t)CONFIG_RAM_END;
+#endif
 
   size_t kernel_size = ebss_addr - stext_addr;
   size_t idle_stack_size = idle_top - ebss_addr;
@@ -140,11 +144,15 @@ void fpu_enable(void)
 
 void __ls2k0300_start(void)
 {
+  UP_DMB();
+  syslog(LOG_INFO, "\r\n");
+
   up_set_interrupt_context(false);
 
 #ifdef USE_EARLYSERIALINIT
   la64_earlyserialinit();
 #endif
+
   trap_init();
 
   fpu_enable();

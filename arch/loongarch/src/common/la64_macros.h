@@ -232,16 +232,29 @@
 .L_save_ctx_rest_\@:
   st.d    zero, sp, TP_ZERO
 
+  /* Mandatory CSRs: required for ertn and task scheduing */
   csrrd   t0, LA_CSR_PRMD
   st.d    t0, sp, TP_PRMD
-  csrrd   t0, LA_CSR_CRMD
-  st.d    t0, sp, TP_CRMD
+  csrrd   t0, LA_CSR_ERA
+  st.d    t0, sp, TP_ERA
+
+  /* Conditional CRS: required when lazy/per-task FPU switch is enabled */
+#ifdef CONFIG_ARCH_FPU
   csrrd   t0, LA_CSR_EUEN
   st.d    t0, sp, TP_EUEN
+#endif
+
+  /* Optional debug/diagnostic CSRs */
+#ifdef LA64_DEBUG
+  csrrd   t0, LA_CSR_CRMD
+  st.d    t0, sp, TP_CRMD
   csrrd   t0, LA_CSR_ECFG
   st.d    t0, sp, TP_ECFG
   csrrd   t0, LA_CSR_ESTAT
   st.d    t0, sp, TP_ESTAT
+  csrrd   t0, LA_CSR_BADV
+  st.d    t0, sp, TP_BADV
+#endif
 
   st.d  ra, sp, TP_RA
   st.d  a0, sp, TP_A0
@@ -252,9 +265,6 @@
   st.d  a5, sp, TP_A5
   st.d  a6, sp, TP_A6
   st.d  a7, sp, TP_A7
-
-  csrrd t0, LA_CSR_ERA
-  st.d  t0, sp, TP_ERA
 
   st.d  tp, sp, TP_TP
   st.d  fp, sp, TP_FP
@@ -291,10 +301,18 @@
 .endm
 
 .macro RESTORE_SOME
+  /* Mandatory CSRs */
   ld.d  a0, sp, TP_ERA
   csrwr a0, LA_CSR_ERA
   ld.d  a0, sp, TP_PRMD
   csrwr a0, LA_CSR_PRMD
+
+  /* Conditional CSR: restore EUEN when FPU is enabled */
+#ifdef CONFIG_ARCH_FPU
+  ld.d  a0, sp, TP_EUEN
+  csrwr a0, LA_CSR_EUEN
+#endif
+
   ld.d  ra, sp, TP_RA
   ld.d  a0, sp, TP_A0
   ld.d  a1, sp, TP_A1
@@ -314,9 +332,6 @@
 .endm
 
 .macro RESTORE_ALL_AND_RET
-  RESTORE_STATIC
-  RESTORE_TEMP
-  RESTORE_SOME
 #ifdef CONFIG_ARCH_KERNEL_STACK
   ld.d  t0, sp, TP_PRMD
   andi  t0, t0, CSR_PRMD_PPLV
@@ -329,6 +344,9 @@
 
 .L_ret_kernel_\@:
 #endif
+  RESTORE_STATIC
+  RESTORE_TEMP
+  RESTORE_SOME
   RESTORE_SP_AND_RET
 .endm
 

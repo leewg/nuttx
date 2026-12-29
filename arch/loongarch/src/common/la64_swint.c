@@ -80,15 +80,20 @@ uint64_t dispatch_syscall(uint64_t arg0, uint64_t arg1, uint64_t arg2, uint64_t 
 {
     struct tcb_s *rtcb = this_task();
     syscall_t syscall_fn;
-    uint64_t *regs = (uintptr_t *)context;
     uint64_t ret;
 
 #if 0
-  syslog(LOG_INFO, "TCB(%p) ERA=0x%16lx, SP=0x%16lx\n", rtcb, rtcb->xcp.regs[REG_ERA], rtcb->xcp.regs[REG_SP]);
-  syslog(LOG_EMERG, "regs(%p) ERA = 0x%016lx, SP = 0x%016lx,\n", regs, regs[REG_ERA], regs[REG_SP]);
-  syslog(LOG_EMERG, "a0 = 0x%016lx, a1 = 0x%016lx, a2 = 0x%016lx\n", a0, a1, a2);
-  syslog(LOG_EMERG, "a3 = 0x%016lx, a4 = 0x%016lx, a5 = 0x%016lx\n", a3, a4, a5);
-  syslog(LOG_EMERG, "a6 = 0x%016lx, a7 = 0x%016lx,\n", context, a7);
+  uint64_t *regs = (uintptr_t *)context;
+  syslog(LOG_INFO, "TCB(%p) ERA=0x%16lx, SP=0x%16lx\n",
+      rtcb,
+      rtcb->xcp.regs ? rtcb->xcp.regs[REG_ERA] : 0,
+      rtcb->xcp.regs ? rtcb->xcp.regs[REG_SP] : 0);
+  syslog(LOG_EMERG, "regs(%p) ERA = 0x%016lx, SP = 0x%016lx,\n",
+      regs, regs[REG_ERA], regs[REG_SP]);
+
+  syslog(LOG_EMERG, "a0 = 0x%016lx, a1 = 0x%016lx, a2 = 0x%016lx\n", arg0, arg1, arg2);
+  syslog(LOG_EMERG, "a3 = 0x%016lx, a4 = 0x%016lx, a5 = 0x%016lx\n", arg3, arg4, arg5);
+  syslog(LOG_EMERG, "a6 = 0x%016lx, a7 = 0x%016lx,\n", nbr, (uintptr_t)context);
 
   syslog(LOG_EMERG, "dispatch_syscall: nbr=%ld, maxsyscall=%ld\n", nbr, SYS_maxsyscall);
 #endif
@@ -147,10 +152,9 @@ uint64_t *la64_syscall(uint64_t *regs)
   up_set_interrupt_context(true);
 
   nbr = regs[REG_A7];
-
 #ifdef CONFIG_DEBUG_SYSCALL_INFO
-  //syslog(LOG_EMERG, "la64_syscall Entry: nbr=%ld regs=%p ERA=0x%lx\n", (long)nbr, regs, (unsigned long)regs[REG_ERA]);
-  //syslog(LOG_EMERG, "la64_syscall: nbr=%ld this_task=%p xcp.regs=%p regs=%p\n", (long)regs[REG_A7], tcb, tcb ? tcb->xcp.regs : NULL, regs);
+  syslog(LOG_EMERG, "la64_syscall Entry: nbr=%ld regs=%p ERA=0x%lx\n", (long)nbr, regs, (unsigned long)regs[REG_ERA]);
+  syslog(LOG_EMERG, "la64_syscall: nbr=%ld this_task=%p xcp.regs=%p regs=%p\n", (long)regs[REG_A7], tcb, tcb ? tcb->xcp.regs : NULL, regs);
 #endif
 
   if (nbr != SYS_restore_context)
@@ -196,7 +200,7 @@ uint64_t *la64_syscall(uint64_t *regs)
 #if defined(CONFIG_BUILD_PROTECTED)
           regs[REG_ERA] = (uint64_t)USERSPACE->signal_handler;
 #else
-          regs[REG_ERA] = (uint64_t)ARCH_DATA_RESERVE->signal_handler;
+          regs[REG_ERA] = (uint64_t)ARCH_DATA_RESERVE ->ar_sigtramp;
 #endif
           regs[REG_PRMD] |= (CSR_PRMD_PPLV_USER | CSR_PRMD_PIE); /* User mode */
 
@@ -274,7 +278,8 @@ uint64_t *la64_syscall(uint64_t *regs)
     }
 
   regs = tcb->xcp.regs;
-#if 0
+
+#ifdef CONFIG_DEBUG_SYSCALL_INFO
   syslog(LOG_EMERG, "switch-return: running_task=%p tcb=%p regs=%p era=0x%lx sp=0x%lx tp=0x%lx ra=0x%lx a0=0x%lx a7=0x%lx\n",
       *running_task, tcb, regs, regs[REG_ERA], regs[REG_SP], regs[REG_TP], regs[REG_RA], regs[REG_A0], regs[REG_A7]);
 #endif
@@ -301,7 +306,6 @@ uint64_t *la64_syscall(uint64_t *regs)
 
 uint64_t *do_syscall(uint64_t *regs)
 {
-  uint64_t ret;
   uint32_t nbr = (uint32_t)regs[REG_A7];
   uint64_t prmd = regs[REG_PRMD];
 

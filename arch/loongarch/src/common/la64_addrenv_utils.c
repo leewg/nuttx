@@ -72,7 +72,7 @@ uintptr_t la64_get_pgtable(arch_addrenv_t *addrenv, uintptr_t vaddr)
 
   /* Walk from level 1(PGD) down to Level 3(PMD) to obtain Level 4(PTE) */
   paddr = addrenv->pgd;
-  pteprev = la64_pgvaddr(paddr);
+  ptprev = la64_pgvaddr(paddr);
 
   for(ptlevel = MMU_L1_PGD; ptlevel < MMU_PGT_LEVELS; ptlevel++)
   {
@@ -85,7 +85,7 @@ uintptr_t la64_get_pgtable(arch_addrenv_t *addrenv, uintptr_t vaddr)
         return 0;
       }
       la64_pgwipe(paddr);
-      mmu_ln_setentry(ptlevel, ptprev, paddr, vaddr, flags);
+      mmu_ln_setentry(ptlevel, ptprev, paddr, vaddr, MMU_UPGT_FLAGS);
     }
 
     ptprev = la64_pgvaddr(paddr);
@@ -181,7 +181,7 @@ int la64_unmap_pages(arch_addrenv_t *addrenv, uintptr_t vaddr,
   uintptr_t ptlevel;
   uintptr_t paddr;
 
-  if (adrenv == NULL || addrenv->pgd == 0)
+  if (addrenv == NULL || addrenv->pgd == 0)
   {
     return -EFAULT;
   }

@@ -42,7 +42,7 @@
  * Private Data
  ****************************************************************************/
 
-static const size_t g_pgt_sizes[MMU_PGT_LEVELS] =
+static const size_t g_pgt_sizes[ARCH_PGT_MAX_LEVELS] =
 {
   MMU_L1_PAGE_SIZE,
   MMU_L2_PAGE_SIZE,
@@ -50,12 +50,12 @@ static const size_t g_pgt_sizes[MMU_PGT_LEVELS] =
   MMU_L4_PAGE_SIZE
 };
 
-static const uint8_t g_pgt_shift[MMU_PGT_LEVELS + 1] =
+static const uint8_t g_pgt_shift[ARCH_PGT_MAX_LEVELS + 1] =
 {
   0,  /* unused (1-based indexing) */
   39, /* MMU_L1_PGD */
   30, /* MMU_L2_PUD */
-  21  /* MMU_L3_PMD */
+  21,  /* MMU_L3_PMD */
   12  /* MMU_L4_PMD */
 };
 
@@ -74,17 +74,15 @@ void mmu_ln_setentry(uint32_t ptlevel, uintptr_t lnvaddr, uintptr_t paddr,
   uintptr_t *lntable = (uintptr_t *)lnvaddr;
   size_t index;
 
-  DEBUGASSERT(ptlevel >= MMU_L1_PGD && ptlevel <= MMU_PGT_LEVELS);
+  DEBUGASSERT(ptlevel >= MMU_L1_PGD && ptlevel <= ARCH_PGT_MAX_LEVELS);
   DEBUGASSERT(lnvaddr != 0);
 
   index = (vaddr >> g_pgt_shift[ptlevel]) & (MMU_PAGE_ENTRIES - 1);
 
-  if (ptlevel < MMU_PGT_LEVELS)
+  if (ptlevel < ARCH_PGT_MAX_LEVELS)
   {
-    /* LoongArch LDDIR directly reads directory entries as the physical
-     * base address of the next-level page table.
-     * Therefor, intermediate directory entries(PGD/PMD) can only store pure
-     * physical address and can't contain permission flags
+    /* LoongArch LDDIR reads directory entries as the physical base address
+     * of the next-level page table and must not mix permission bits.
      */
     lntable[index] = (uint64_t)(paddr & PTE_PA_MASK);
   }
@@ -94,7 +92,7 @@ void mmu_ln_setentry(uint32_t ptlevel, uintptr_t lnvaddr, uintptr_t paddr,
   }
 
   /* Update with memory by flushing the cache(s) */
-  mmu_invalidate_tlb_by_vaddr(vaddr);
+  mmu_inv_tlb_by_vaddr(vaddr);
 }
 
 uintptr_t mmu_ln_getentry(uint32_t ptlevel, uintptr_t lnvaddr,
@@ -103,7 +101,7 @@ uintptr_t mmu_ln_getentry(uint32_t ptlevel, uintptr_t lnvaddr,
   uintptr_t *lntable = (uintptr_t *)lnvaddr;
   uint32_t  index;
 
-  DEBUGASSERT(ptlevel >= MMU_L1_PGD && ptlevel <= MMU_PGT_LEVELS);
+  DEBUGASSERT(ptlevel >= MMU_L1_PGD && ptlevel <= ARCH_PGT_MAX_LEVELS);
   DEBUGASSERT(lnvaddr != 0);
 
   index = (vaddr >> g_pgt_shift[ptlevel]) & (MMU_PAGE_ENTRIES - 1);
@@ -116,22 +114,25 @@ void mmu_ln_restore(uint32_t ptlevel, uintptr_t lnvaddr, uintptr_t vaddr,
   uintptr_t *lntable = (uintptr_t *)lnvaddr;
   uint32_t  index;
 
-  DEBUGASSERT(ptlevel >= MMU_L1_PGD && ptlevel <= MMU_PGT_LEVELS);
+  DEBUGASSERT(ptlevel >= MMU_L1_PGD && ptlevel <= ARCH_PGT_MAX_LEVELS);
   DEBUGASSERT(lnvaddr != 0);
 
   index = (vaddr >> g_pgt_shift[ptlevel]) & (MMU_PAGE_ENTRIES - 1);
   lntable[index] = entry;
 
   /* Update with memory by flushing the cache(s) */
-  mmu_inv_tlb_by_vaddr(mmu_get_asid(), vaddr & MMU_PAGE_MASK);
+  mmu_inv_tlb_by_vaddr(vaddr);
 }
 
 void mmu_ln_map_region(uint32_t ptlevel, uintptr_t lnvaddr, uintptr_t paddr,
                        uintptr_t vaddr, size_t size, uint64_t mmuflags)
 {
-  DEBUGASSERT(ptlevel >= MMU_L1_PGD && ptlevel <= MMU_PGT_LEVELS);
+  uintptr_t end_paddr = paddr + size;
+  size_t page_size = g_pgt_sizes[ptlevel - 1];
 
-  while (Paddr < end_paddr)
+  DEBUGASSERT(ptlevel >= MMU_L1_PGD && ptlevel <= ARCH_PGT_MAX_LEVELS);
+
+  while (paddr < end_paddr)
   {
     mmu_ln_setentry(ptlevel, lnvaddr, paddr, vaddr, mmuflags);
     paddr += page_size;
@@ -141,7 +142,7 @@ void mmu_ln_map_region(uint32_t ptlevel, uintptr_t lnvaddr, uintptr_t paddr,
 
 size_t mmu_get_region_size(uint32_t ptlevel)
 {
-  DEBUGASSERT(ptlevel >= MMU_L1_PGD && ptlevel <= MMU_PGT_LEVELS);
+  DEBUGASSERT(ptlevel >= MMU_L1_PGD && ptlevel <= ARCH_PGT_MAX_LEVELS);
 
   return g_pgt_sizes[ptlevel - 1];
 }

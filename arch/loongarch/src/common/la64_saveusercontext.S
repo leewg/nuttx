@@ -55,8 +55,7 @@ up_saveusercontext:
   st.d    $r3,  $r4, TP_SP     /* $sp */
 
   addi.d  t0,  zero, 1
-
-  st.d    t0,   $r4, TP_A0    /* $a0 */
+  st.d    t0,   $r4, TP_A0    /* $a0, return 1 on restore */
   st.d    $r5,  $r4, TP_A1    /* $a1 */
   st.d    $r6,  $r4, TP_A2    /* $a2 */
   st.d    $r7,  $r4, TP_A3    /* $a3 */
@@ -87,18 +86,26 @@ up_saveusercontext:
   st.d    $r30, $r4, TP_S7    /* $s7 */
   st.d    $r31, $r4, TP_S8    /* $s8 */
 
-  csrrd   t0, LA_CSR_ERA
-  st.d    t0, $r4, TP_ERA
+  /* Mandatroy: synchronous restore via ertn must return to caller ($ra) */
+  st.d    $r1, $r4, TP_ERA
   csrrd   t0, LA_CSR_PRMD
   st.d    t0, $r4, TP_PRMD
-  csrrd   t0, LA_CSR_CRMD
-  st.d    t0, $r4, TP_CRMD
+
+#ifdef CONFIG_ARCH_FPU
   csrrd   t0, LA_CSR_EUEN
   st.d    t0, $r4, TP_EUEN
+#endif
+
+#ifdef LA64_DEBUG
+  csrrd   t0, LA_CSR_CRMD
+  st.d    t0, $r4, TP_CRMD
   csrrd   t0, LA_CSR_ECFG
   st.d    t0, $r4, TP_ECFG
   csrrd   t0, LA_CSR_ESTAT
   st.d    t0, $r4, TP_ESTAT
+  csrrd   t0, LA_CSR_BADV
+  st.d    t0, $r4, TP_BADV
+#endif
 
   move    $r4,  zero
   jirl    $r0, $r1, 0

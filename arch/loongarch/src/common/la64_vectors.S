@@ -188,10 +188,13 @@ SYM_FUNC_END(handle_sys)
 SYM_FUNC_START(handle_tlb_refill)
   csrwr t0, LA_CSR_TLBRSAVE
   csrrd t0, LA_CSR_PGD
+#if ARCH_PGT_MAX_LEVELS > 3
   lddir t0, t0, 3 /* Iterate PGD -> PUD */
-#ifdef ARCH_PGT_MAX_LEVELS > 3
+#endif
+#if ARCH_PGT_MAX_LEVELS > 2
   lddir t0, t0, 2 /* Iterate PUD -> PME */
-#elif ARCH_PGT_MAX_LEVELS > 2
+#endif
+#if ARCH_PGT_MAX_LEVELS > 1
   lddir t0, t0, 1 /* Iterate PMD -> PTE */
 #endif
   ldpte t0, 0     /* load even pte */
@@ -206,8 +209,10 @@ SYM_FUNC_START(except_vec_cex)
 SYM_FUNC_END(except_vec_cex)
 
   .macro build_prep_badv
+#ifdef LA64_DEBUG
   csrrd t0, LA_CSR_BADV
   st.d  t0, sp, TP_BADV
+#endif
   .endm
 
   .macro build_prep_fcsr

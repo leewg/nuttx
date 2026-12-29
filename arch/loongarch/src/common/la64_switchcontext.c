@@ -38,6 +38,7 @@
 #include "group/group.h"
 #include "clock/clock.h"
 #include "la64_internal.h"
+#include "syslog.h"
 
 /****************************************************************************
  * Public Functions
@@ -64,7 +65,8 @@ void up_switch_context(struct tcb_s *tcb, struct tcb_s *rtcb)
       rtcb, tcb, tcb->start,
       tcb->xcp.regs ? tcb->xcp.regs[REG_SP] : 0,
       tcb->xcp.regs ? tcb->xcp.regs[REG_TP] : 0,
-      tcb->xcp.regs[REG_ERA], tcb->xcp.regs[REG_PRMD]);
+      tcb->xcp.regs ? tcb->xcp.regs[REG_ERA] : 0,
+      tcb->xcp.regs ? tcb->xcp.regs[REG_PRMD] : 0);
 #endif
 #ifdef CONFIG_ARCH_KERNEL_STACK
   /*
@@ -76,7 +78,13 @@ void up_switch_context(struct tcb_s *tcb, struct tcb_s *rtcb)
 
   if (!up_interrupt_context())
   {
-    la64_switchcontext(); \
+    la64_switchcontext();
   }
   UNUSED(rtcb);
+#if 0
+  syslog(LOG_EMERG, "up_switch_context done crmd=0x%lx, 0x%lx\n",
+      tcb->xcp.regs ? tcb->xcp.regs[REG_CRMD] : -1, csr_read32(LA_CSR_CRMD));
+  syslog(LOG_EMERG, "up_switch_context done prmd=0x%lx, 0x%lx\n",
+      tcb->xcp.regs ? tcb->xcp.regs[REG_PRMD] : -1, csr_read32(LA_CSR_PRMD));
+#endif
 }

@@ -24,5 +24,9 @@ ifeq ($(CONFIG_LOONGARCH_MEMSET),y)
 ASRCS += arch_memset.S
 endif
 
+ifeq ($(CONFIG_LIBC_ARCH_ELF),y)
+	CSRCS += arch_elf.c
+endif
+
 DEPPATH += --dep-path machine/loongarch
 VPATH += :machine/loongarch

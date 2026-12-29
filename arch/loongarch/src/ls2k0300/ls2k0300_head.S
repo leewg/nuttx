@@ -109,7 +109,7 @@ hexserial64:
   jirl  zero, ra, 0
   .size hexserial64, . - hexserial64
 
-  .section  .radata
+  .section  .rodata
 hexchar:
   .ascii  "0123456789abcdef"
   .text
@@ -158,8 +158,10 @@ __start:
 _start:
 
   /* Disable global interrupt */
-  li.d  t0, CSR_CRMD_IE
-  csrxchg zero, t0, LA_CSR_CRMD
+  //li.d  t0, CSR_CRMD_IE
+  //csrxchg zero, t0, LA_CSR_CRMD
+  li.w t0, 0xb4
+  csrwr t0, LA_CSR_CRMD
 
   /* set interrupt mask 0x1fff */
   csrrd   t0, LA_CSR_ECFG
@@ -183,6 +185,9 @@ _start:
   st.w  zero, t5, 0x4
   st.w  zero, t5, 0x8
   st.w  zero, t5, 0xc
+
+  /* Clear relocation/offset register used by early serial helpers */
+  move s0, zero
 
   /* Initialize BSS section */
   la.global  t0, _sbss

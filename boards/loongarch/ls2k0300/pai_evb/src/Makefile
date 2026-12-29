@@ -24,4 +24,8 @@ include $(TOPDIR)/Make.defs
 
 CSRCS = board.c
 
+ifeq ($(CONFIG_FS_ROMFS),y)
+	CSRCS += romfs_boot.c
+endif
+
 include $(TOPDIR)/boards/Board.mk

@@ -24,15 +24,18 @@
  * Included Files
  ****************************************************************************/
 
+#include "syslog.h"
 #include <nuttx/config.h>
 #include <nuttx/arch.h>
 #include <nuttx/board.h>
 #include <debug.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <sys/mount.h>
 
 #include <arch/board/board.h>
 #include <arch/irq.h>
+#include <nuttx/drivers/ramdisk.h>
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -308,8 +311,7 @@ void board_initialize(void)
     /* Initialize UART for debug output first */
 #ifdef CONFIG_PAI_EVB_HAVE_SERIAL
     pai_evb_uart_initialize();
-    pai_evb_uart_putc('\
-            ');
+    pai_evb_uart_putc('\n');
     pai_evb_uart_putc('P');
     pai_evb_uart_putc('A');
     pai_evb_uart_putc('I');
@@ -323,9 +325,8 @@ void board_initialize(void)
     pai_evb_uart_putc('a');
     pai_evb_uart_putc('r');
     pai_evb_uart_putc('d');
-    pai_evb_uart_putc('\\r');
-    pai_evb_uart_putc('\
-            ');
+    pai_evb_uart_putc('\r');
+    pai_evb_uart_putc('\n');
 #endif
 
     /* Initialize LED GPIO */
@@ -362,8 +363,42 @@ void board_initialize(void)
  ****************************************************************************/
 
 #ifdef CONFIG_BOARD_LATE_INITIALIZE
+
+extern const unsigned char __attribute__((aligned(4))) romfs_img[];
+extern const unsigned int romfs_img_len;
+
+#define SECTORSIZE 512
+#define NSECTORS(b)   (((b) + SECTORSIZE - 1) / SECTORSIZE)
+
+int ls2k0300_bringup(void)
+{
+  int ret;
+
+  syslog(LOG_EMERG, "LS2K0300 bringup\n");
+
+  ret = romdisk_register(0, romfs_img,
+      NSECTORS(romfs_img_len), SECTORSIZE);
+
+  if (ret < 0)
+  {
+    ferr("ERROR: Failed to register romdisk: %d\n", ret);
+  }
+
+  ret = mount("/dev/ram0", "/bin", "romfs", 0, NULL);
+  if (ret < 0)
+    {
+      berr("ERROR: mount /bin failed: %d\n", ret);
+      return ret;
+    }
+
+  return OK;
+}
+
 void board_late_initialize(void)
 {
+  syslog(LOG_EMERG, "board_late_initialize\n");
+
+  ls2k0300_bringup();
 
   return ;
     /* Initialize NAND Flash (optional) */

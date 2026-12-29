@@ -4,7 +4,16 @@
 
 #include <nuttx/config.h>
 
-#ifdef CONFIG_BUILD_PROTECTED
+#ifdef CONFIG_BUILD_KERNEL
+
+/*
+ * Kernel mode: only kernel RAM is statically defined.
+ * User address space is dynamically created by up_addrenv_craete().
+ */
+#define KSRAM_START  0x9000000000000000
+#define KSRAM_SIZE	 (128 * 1024 * 1024)
+
+#elif defined(CONFIG_BUILD_PROTECTED)
 
 /*
  * PROTECTED mode:
@@ -36,6 +45,8 @@ MEMORY
   /* kerne (128MB)：DMW0 map */
   ksram (rwx) : ORIGIN = KSRAM_START, LENGTH = KSRAM_SIZE
 
+#ifdef CONFIG_BUILD_PROTECTED
   /* user  (128MB)：MMU map */
   usram (rwx) : ORIGIN = USRAM_START, LENGTH = USRAM_SIZE
+#endif
 }

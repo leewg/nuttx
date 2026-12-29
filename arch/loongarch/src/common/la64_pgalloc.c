@@ -49,7 +49,7 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define PGT_LAST  (MMU_KPGT_FLAGS)
+#define PGT_LAST  (MMU_L4_PTE)
 
 /****************************************************************************
  * Private Functions
@@ -164,7 +164,7 @@ void up_allocate_pgheap(void **heap_start, size_t *heap_size)
 {
   DEBUGASSERT(heap_start && heap_size);
   *heap_start = (void *)CONFIG_ARCH_PGPOOL_PBASE;
-  *heap_size = (size_t *)CONFIG_ARCH_PGPOOL_SIZE;
+  *heap_size  = (size_t)CONFIG_ARCH_PGPOOL_SIZE;
 }
 #endif
 
